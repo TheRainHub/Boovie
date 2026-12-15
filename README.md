@@ -51,7 +51,9 @@ landscape the player and the store details go two-column and the reader shows a 
   swipe, keyboard, TOC with completion marks, bookmarks, typography sheet (Inter / Georgia / JetBrains Mono, size,
   leading, margins, paper: Бумага, Сепия, Ночь, Чёрная). Position is saved on every page turn.
 - **PDF viewer** — page-by-page or continuous, zoom, dark-mode invert, outline TOC.
-- **Audio player** — persistent engine outside React, floating mini player, full-screen player, chapters and
+- **Audio player** — persistent engine outside React, floating mini player (while something plays, or when the
+  audiobook in the player — or the audio of a book — was opened last; a paused one from before an e-book keeps out
+  of the way, and the page's room for it goes with it), full-screen player, chapters and
   audio bookmarks with notes, speeds 0.75–2×, −15 s / +30 s, sleep timer (15/30/45/60 min, end of chapter),
   Media Session (lock screen, Control Center, AirPods).
 - **Read ↔ Listen** — books with a companion edition get a «Читать / Слушать» toggle; the last-used edition wins
@@ -183,7 +185,7 @@ npm run build        # static export in Russian (out/) and English (out/en/) + s
                      # (SITE_LOCALES=ru builds the Russian site alone)
 npm start            # serve out/ locally
 npm test             # parser tests against the bundled store files (Node + linkedom), and the translations
-npm run e2e          # end-to-end checks of out/ in a browser (e2e/: language choice, install guide, sharing, sounds);
+npm run e2e          # end-to-end checks of out/ in a browser (e2e/: language, install guide, sharing, sounds, mini player);
                      # Playwright's Chromium (`npx playwright-core install chromium`) or CHROMIUM_PATH
 npm run lint && npm run typecheck
 npm run cap:sync     # build, then copy the export and the plugins into android/ and ios/

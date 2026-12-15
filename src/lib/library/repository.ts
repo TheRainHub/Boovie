@@ -194,6 +194,11 @@ export async function getProgress(bookId: string): Promise<ProgressRecord> {
   return (await getDB().progress.get(bookId)) ?? emptyProgress(bookId);
 }
 
+/** The book was opened just now: it becomes the one opened last (the home screen's book, the mini player's). */
+export async function markOpened(bookId: string): Promise<void> {
+  await getDB().books.update(bookId, { lastOpenedAt: Date.now() });
+}
+
 /**
  * Merge a partial progress update. Writes are cheap (single small record) and safe to call on every page turn.
  * `touch` marks the book as the one in use (home screen); background saves of a paused player pass `false`.

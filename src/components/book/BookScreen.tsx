@@ -18,7 +18,7 @@ import { formatClock } from "@/lib/format";
 import { useBook, useChapterList, useProgress, type ChapterMeta } from "@/lib/library/hooks";
 import { downloadStoreItem, useImports } from "@/lib/library/importer";
 import { claimRemotePositions, useRemoteJump } from "@/lib/library/cloud";
-import { getProgress, journaledPosition, updateProgress } from "@/lib/library/repository";
+import { getProgress, journaledPosition, markOpened, updateProgress } from "@/lib/library/repository";
 import { PAPERS, useReaderPrefs } from "@/lib/reader/prefs";
 import { mapChapterIndex } from "@/lib/reader/sync";
 import type { BookRecord } from "@/lib/storage/types";
@@ -123,13 +123,14 @@ export function BookScreen() {
     setReaderKey((k) => k + 1);
   }, [jump, readerKey, textBook]);
 
-  // Make sure the player holds this audiobook when landing directly in listen mode.
+  // Make sure the player holds this audiobook when landing directly in listen mode. If it already does, landing
+  // here still opens it: it becomes the book opened last (after an e-book, say), and the mini player is its own.
   const loadedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (mode === "listen" && audioBook && loadedFor.current !== audioBook.id && usePlayer.getState().bookId !== audioBook.id) {
-      loadedFor.current = audioBook.id;
-      void openAudioBook(audioBook.id, { autoplay: false });
-    }
+    if (mode !== "listen" || !audioBook || loadedFor.current === audioBook.id) return;
+    loadedFor.current = audioBook.id;
+    if (usePlayer.getState().bookId !== audioBook.id) void openAudioBook(audioBook.id, { autoplay: false });
+    else void markOpened(audioBook.id);
   }, [audioBook, mode]);
 
   if (book === undefined || retrying) return <Center><Spinner className="text-ink-2" /></Center>;

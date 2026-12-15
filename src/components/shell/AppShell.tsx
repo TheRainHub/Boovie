@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, type ReactNode } from "react";
 import { FullPlayer } from "@/components/player/FullPlayer";
-import { MiniPlayer } from "@/components/player/MiniPlayer";
+import { MiniPlayer, useMiniPlayerShown } from "@/components/player/MiniPlayer";
 import { toast, toastBadge, Toaster } from "@/components/ui/Toaster";
 import { pullSoon, pushWhilePlaying, startAccount, syncSoon } from "@/lib/account/session";
 import { persistNow, restoreLastSession, seek, unlockAudio, usePlayer } from "@/lib/audio/player";
@@ -27,6 +27,8 @@ import { InstallSheet } from "./InstallGuide";
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const immersive = pathname?.startsWith("/book") || pathname?.startsWith("/wrapped");
+  // Room under the page for the mini player only while it shows.
+  const mini = useMiniPlayerShown();
   // The page is mounted afresh in the chosen language (see lib/i18n): after hydration and on a switch in the settings.
   const lang = useLang();
   useEffect(() => markHydrated(), []);
@@ -146,7 +148,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <Fragment key={lang}>
-      <div className={immersive ? "" : "pb-[calc(var(--mini-h)+var(--sab)+28px)]"}>{children}</div>
+      <div className={immersive ? "" : mini ? "pb-[calc(var(--mini-h)+var(--sab)+28px)]" : "pb-[calc(var(--sab)+16px)]"}>{children}</div>
       {!immersive && <MiniPlayer />}
       <FullPlayer />
       {!immersive && <InstallSheet />}

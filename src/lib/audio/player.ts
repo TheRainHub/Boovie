@@ -528,9 +528,10 @@ export async function openAudioBook(bookId: string, opts: { autoplay?: boolean; 
     } catch {
       /* ignore */
     }
-    // Restoring the session or preloading for the home screen is not «opening» the book.
-    if (opts.touch !== false) await getDB().books.update(bookId, { lastOpenedAt: Date.now() });
   }
+  // Opening it (again, too — after an e-book, say) makes it the book opened last; restoring the session or
+  // preloading for the home screen is not «opening» it.
+  if (opts.touch !== false) await getDB().books.update(bookId, { lastOpenedAt: Date.now() });
   const st = get();
   const at = opts.time ?? (opts.chapterIndex !== undefined ? st.chapters[opts.chapterIndex]?.startTime : undefined);
   // The native player already has the book and its place: moving it there again would only make it skip.

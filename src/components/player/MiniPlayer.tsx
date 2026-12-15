@@ -1,5 +1,6 @@
 "use client";
 
+import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { useShallow } from "zustand/react/shallow";
@@ -10,15 +11,30 @@ import { useToned } from "@/lib/covers/tone";
 import { formatClock } from "@/lib/format";
 import { useCurrentBook } from "@/lib/library/current";
 import { useBook } from "@/lib/library/hooks";
+import { getDB } from "@/lib/storage/db";
 import { PauseGlyph, PlayGlyph, SkipGlyph } from "./icons";
 import { t } from "@/lib/i18n";
 
 /**
- * A floating card in the colour of the book that is playing. Hidden on the home screen while that screen
- * already shows the same book with its own controls.
+ * Whether the mini player shows: while something plays (or is about to), and otherwise only if the audiobook in
+ * the player is what was opened last (or the audio of the book opened last) — after an e-book, a paused
+ * audiobook from before stays out of the way. Not on the home screen while that screen already shows the same
+ * book with its own controls.
  */
-export function MiniPlayer() {
+export function useMiniPlayerShown(): boolean {
   const pathname = usePathname() ?? "/";
+  const { bookId, active } = usePlayer(useShallow((p) => ({ bookId: p.bookId, active: p.isPlaying || p.isLoading })));
+  // The book opened last: null when none, undefined while it's being looked up.
+  const last = useLiveQuery(async () => (await getDB().books.orderBy("lastOpenedAt").reverse().first()) ?? null, []);
+  const current = useCurrentBook();
+  if (!bookId) return false;
+  if (pathname === "/" && current?.book.id === bookId) return false;
+  if (active) return true;
+  return last === null || (!!last && (last.id === bookId || last.companionId === bookId));
+}
+
+/** A floating card in the colour of the audiobook in the player (when it shows: see useMiniPlayerShown). */
+export function MiniPlayer() {
   const s = usePlayer(
     useShallow((p) => ({
       bookId: p.bookId, title: p.title, author: p.author, cover: p.cover, chapters: p.chapters,
@@ -29,8 +45,7 @@ export function MiniPlayer() {
   const { style } = useToned(book?.coverFileId, book?.coverUrl ?? s.cover, "card");
   const ch = s.chapters[s.chapterIndex];
   const frac = ch && ch.duration ? (s.position - ch.startTime) / ch.duration : 0;
-  const current = useCurrentBook();
-  const visible = !!s.bookId && !(pathname === "/" && current?.book.id === s.bookId);
+  const visible = useMiniPlayerShown();
 
   return (
     <AnimatePresence>
