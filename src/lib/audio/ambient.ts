@@ -155,6 +155,11 @@ export function prepareAmbient(): void {
   for (const id of AMBIENT_IDS) void buffer(id).catch(() => undefined);
 }
 
+/** A sound someone is reaching for, still waiting its turn in the worker: make it next. */
+function hurry(id: AmbientId) {
+  if (waiting.has(id)) worker?.postMessage({ id, first: true });
+}
+
 /** Loudness follows the slider the way the ear hears it. */
 const curve = (v: number) => v * v;
 
@@ -166,7 +171,9 @@ async function startVoice(id: AmbientId) {
   audioSession("playback");
   let buf: AudioBuffer;
   try {
-    buf = await buffer(id);
+    const b = buffer(id);
+    hurry(id);
+    buf = await b;
   } catch {
     starting.delete(id);
     return;

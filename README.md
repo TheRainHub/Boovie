@@ -146,11 +146,15 @@ landscape the player and the store details go two-column and the reader shows a 
   open (the button in the reader's bar), as a mixer: each sound is a tall pill like the phone's own volume control,
   filling from the bottom — drag it up to bring the sound in and set its level, down to take it away (arrow keys
   work too) — so rain can go with the fireplace. Every book starts in silence. The sounds are synthesised on the
-  device with no files or network — filtered noise and small events (drops, crackles, waves, birds, crickets, wheels
-  over rail joints) rendered into a 20–40 s loop whose end fades into its start, levelled to one loudness — in a web
-  worker (`public/ambient-worker.js`, bundled from `src/lib/audio/ambient.worker.ts` by `scripts/build-workers.mjs`
-  before every build) as soon as the sheet opens, so a slider brings its sound in while it moves; a drag only moves
-  the sound's gain, once a frame. Each sound has its own gain, with a gentle limiter after the mix; closing the book
+  device with no files or network, as a place rather than a machine: beds of filtered noise (the hush of rain, wind
+  in leaves, a carriage's rumble) under events that are never alike nor on a grid — drops of every colour and a
+  drip from the eaves, clusters of crackles and the odd pop, waves that break and fizz, songbirds and a far cuckoo,
+  a chorus of crickets near and far with tree crickets behind, wheels over rail joints — each at its own distance
+  (farther is quieter, duller and more echo), in a small reverb of its place, with the top rolled off. They make a
+  24–40 s loop with no seam (events wrap round its end; the beds' end fades into their start), levelled to one
+  loudness, in a web worker (`public/ambient-worker.js`, bundled from `src/lib/audio/ambient.worker.ts` by
+  `scripts/build-workers.mjs` before every build) as soon as the sheet opens; the sound a slider reaches for is made
+  next, so it comes in while the slider moves; a drag only moves the sound's gain, once a frame. Each sound has its own gain, with a gentle limiter after the mix; closing the book
   stops them (`src/lib/audio/ambientSynth.ts`, `src/lib/audio/ambient.ts`, `src/components/reader/AmbientSheet.tsx`).
 - **Pages that turn like paper** — in the paged reader (one page on the screen) a page can be taken by its edge and
   bent: it folds along the line halfway between its corner and the finger, its back shows over it with a highlight
@@ -179,7 +183,7 @@ npm run build        # static export in Russian (out/) and English (out/en/) + s
                      # (SITE_LOCALES=ru builds the Russian site alone)
 npm start            # serve out/ locally
 npm test             # parser tests against the bundled store files (Node + linkedom), and the translations
-npm run e2e          # end-to-end checks of out/ in a browser (e2e/: language choice, install guide, sharing);
+npm run e2e          # end-to-end checks of out/ in a browser (e2e/: language choice, install guide, sharing, sounds);
                      # Playwright's Chromium (`npx playwright-core install chromium`) or CHROMIUM_PATH
 npm run lint && npm run typecheck
 npm run cap:sync     # build, then copy the export and the plugins into android/ and ios/
