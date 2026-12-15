@@ -709,6 +709,9 @@ function rattle(rnd: Rnd, seconds: number, rate: number): Event {
   };
 }
 
+/** The crickets against the night's air: kept low, a chorus behind the reading rather than in the ear. */
+const CRICKETS = 0.55;
+
 // ——— The places ———
 
 interface Place {
@@ -718,6 +721,8 @@ interface Place {
   space: { rt: number; size: number; damp: number; wet: number };
   /** Where the top rolls off (Hz). */
   soft: number;
+  /** Loudness against the others (1 = the common level). */
+  loud?: number;
 }
 
 function place(id: AmbientId, rnd: Rnd, seconds: number): Place {
@@ -794,14 +799,14 @@ function place(id: AmbientId, rnd: Rnd, seconds: number): Place {
       const events: Event[] = [];
       // Two crickets close by, a few nearer the trees, and many far away: together the chorus of a summer night.
       const near = [[4550, 1.3, -0.55, 0.5, 4], [4850, 1.7, 0.5, 0.62, 3]] as const;
-      for (const [f, dist, p, period, pulses] of near) events.push(cricket(rnd, seconds, { f, dist, p, period, pulses, amp: 0.06, rests: 1 }));
+      for (const [f, dist, p, period, pulses] of near) events.push(cricket(rnd, seconds, { f, dist, p, period, pulses, amp: 0.06 * CRICKETS, rests: 1 }));
       for (let k = 0; k < 4; k++) {
-        events.push(cricket(rnd, seconds, { f: between(rnd, 4300, 5100), dist: between(rnd, 2.2, 3.2), p: between(rnd, -0.9, 0.9), period: between(rnd, 0.4, 0.75), pulses: 3 + Math.floor(rnd() * 3), amp: 0.05, rests: 1 + Math.floor(rnd() * 2) }));
+        events.push(cricket(rnd, seconds, { f: between(rnd, 4300, 5100), dist: between(rnd, 2.2, 3.2), p: between(rnd, -0.9, 0.9), period: between(rnd, 0.4, 0.75), pulses: 3 + Math.floor(rnd() * 3), amp: 0.05 * CRICKETS, rests: 1 + Math.floor(rnd() * 2) }));
       }
       for (let k = 0; k < 6; k++) {
-        events.push(cricket(rnd, seconds, { f: between(rnd, 4200, 5200), dist: between(rnd, 4, 6.5), p: between(rnd, -1, 1), period: between(rnd, 0.35, 0.8), pulses: 3 + Math.floor(rnd() * 3), amp: 0.04, rests: Math.floor(rnd() * 2) }));
+        events.push(cricket(rnd, seconds, { f: between(rnd, 4200, 5200), dist: between(rnd, 4, 6.5), p: between(rnd, -1, 1), period: between(rnd, 0.35, 0.8), pulses: 3 + Math.floor(rnd() * 3), amp: 0.04 * CRICKETS, rests: Math.floor(rnd() * 2) }));
       }
-      events.push(treeCricket(rnd, seconds, { f: 2750, dist: 3, p: -0.3, amp: 0.025 }), treeCricket(rnd, seconds, { f: 2950, dist: 4, p: 0.6, amp: 0.025 }));
+      events.push(treeCricket(rnd, seconds, { f: 2750, dist: 3, p: -0.3, amp: 0.025 * CRICKETS }), treeCricket(rnd, seconds, { f: 2950, dist: 4, p: 0.6, amp: 0.025 * CRICKETS }));
       return {
         beds: [
           // Still night air, and a breeze in the leaves that comes and goes.
@@ -811,6 +816,8 @@ function place(id: AmbientId, rnd: Rnd, seconds: number): Place {
         events,
         space: { rt: 1.1, size: 1.4, damp: 3500, wet: 0.5 },
         soft: 6000,
+        // A night is quiet: a touch below the rest.
+        loud: 0.85,
       };
     }
     case "train":
@@ -951,7 +958,7 @@ export async function renderAmbient(id: AmbientId, { pause = true }: { pause?: b
     peak = Math.max(peak, Math.abs(o.L[i]), Math.abs(o.R[i]));
   }
   const rms = Math.sqrt(sum / (2 * n)) || 1;
-  const gain = Math.min(0.14 / rms, 2.4 / (peak || 1));
+  const gain = Math.min((0.14 * (p.loud ?? 1)) / rms, 2.4 / (peak || 1));
   const KNEE = 0.5;
   for (const ch of [o.L, o.R]) {
     for (let i = 0; i < n; i++) {
