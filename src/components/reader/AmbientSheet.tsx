@@ -95,18 +95,18 @@ function LevelPill({ id, label, icon: Icon, value }: { id: AmbientId; label: str
         aria-valuenow={Math.round(level * 100)}
         aria-valuetext={level > 0 ? `${Math.round(level * 100)}%` : t("выключено")}
         data-sound={id}
+        data-dragging={dragging || undefined}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
         onKeyDown={key}
         className={cn(
-          "ambient-pill relative mx-auto w-full max-w-[78px] cursor-grab touch-none select-none overflow-hidden rounded-[26px] outline-offset-2 transition-transform duration-150",
+          "ambient-pill relative mx-auto w-full max-w-[78px] cursor-grab touch-none select-none rounded-[26px] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
           dragging && "scale-[1.04] cursor-grabbing",
         )}
-        style={{ height: PILL_H }}
+        style={{ height: PILL_H, ["--level" as string]: `${level * 100}%` }}
       >
-        <span className="ambient-fill absolute inset-x-0 bottom-0" style={{ height: `${level * 100}%`, transition: dragging ? "none" : "height 200ms cubic-bezier(0.22,1,0.36,1)" }} />
         <span className={cn("absolute inset-x-0 bottom-[18px] flex justify-center", level >= 0.2 ? "ambient-icon-on" : "ambient-icon-off")}>
           <Icon size={26} strokeWidth={2.1} />
         </span>
@@ -126,7 +126,8 @@ export function AmbientSheet({ open, onClose }: { open: boolean; onClose: () => 
   }, [open]);
   return (
     <Sheet open={open} onClose={onClose} title={t("Звуки для чтения")}>
-      <div className="px-5 pb-3">
+      {/* Room above the first row, so a pill that swells under the finger isn't cut by the sheet's edge. */}
+      <div className="px-5 pb-3 pt-2">
         <div className="flex flex-wrap justify-center gap-x-3 gap-y-4">
           {SOUNDS.map((s) => (
             <LevelPill key={s.id} id={s.id} label={s.name()} icon={s.icon} value={levels[s.id] ?? 0} />

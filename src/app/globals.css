@@ -157,16 +157,26 @@ button,
 }
 
 /* Sounds for reading: a level per sound as a tall pill, like the phone's own volume — a dark track that fills with
-   warm white from the bottom, the sound's sign in the accent colour once the fill reaches it. */
+   warm white from the bottom, the sound's sign in the accent colour once the fill reaches it. Track and fill are one
+   background (no layer over another), so no dark rim shows round the fill's rounded edge; on the light page the
+   fill is a shade of paper, so a full pill still reads as a pill. */
+@property --level {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
 .ambient-pill {
-  background: #4a4440;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  --track: #4a4440;
+  --fill: #f1e6d8;
+  background: linear-gradient(to top, var(--fill) var(--level), var(--track) var(--level));
+  transition: --level 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms;
+}
+.ambient-pill[data-dragging] {
+  transition: transform 150ms;
 }
 [data-theme="dark"] .ambient-pill {
-  background: #3a3431;
-}
-.ambient-fill {
-  background: #fffaf3;
+  --track: #3a3431;
+  --fill: #fffaf3;
 }
 .ambient-icon-on {
   color: var(--chart-listen);
