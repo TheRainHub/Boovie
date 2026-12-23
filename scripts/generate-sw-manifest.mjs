@@ -19,7 +19,7 @@ const hash = createHash("sha256");
 const urls = [];
 for (const f of files.sort()) {
   const rel = "/" + relative(out, f).split(sep).join("/");
-  if (rel.startsWith("/store/books/") || rel.startsWith("/store/audio/") || rel === "/sw.js") continue;
+  if (rel.startsWith("/store/books/") || rel.startsWith("/store/audio/") || rel === "/sw.js" || rel === "/_headers") continue;
   if (rel.endsWith(".map") || rel.split("/").pop().startsWith(".")) continue;
   hash.update(rel).update(readFileSync(f));
   urls.push(base + (rel.endsWith("/index.html") ? rel.slice(0, -"index.html".length) : rel));
