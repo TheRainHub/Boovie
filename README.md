@@ -231,7 +231,7 @@ names, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, take prec
 2. Supabase → *SQL Editor* → paste `supabase/schema.sql` → *Run* (the `activity`, `library` and `progress` tables
    with row-level security). Run it again after an update that changes it: it only adds what is missing.
 3. Supabase → *Authentication* → *URL Configuration*: *Site URL* = the site's address (e.g.
-   `https://boovie-kappa.vercel.app`), and add `https://boovie-kappa.vercel.app/profile/` to *Redirect URLs*
+   `https://boowie.app`), and add `https://boowie.app/profile/` to *Redirect URLs*
    (confirmation and password-reset links land there). To let people in without confirming their email,
    turn off *Authentication* → *Sign In / Providers* → *Email* → *Confirm email*.
 4. Vercel → the project → *Settings* → *Environment Variables*: `NEXT_PUBLIC_SUPABASE_URL` (Project URL) and

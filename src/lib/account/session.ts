@@ -95,7 +95,7 @@ export async function startAccount(): Promise<void> {
 
 function redirectUrl(): string {
   // In the apps the page's own address (https://localhost) means nothing to a mail app: the link opens the website.
-  if (isNative()) return `${(process.env.NEXT_PUBLIC_SITE_URL ?? "https://boovie-kappa.vercel.app").replace(/\/$/, "")}/profile/`;
+  if (isNative()) return `${(process.env.NEXT_PUBLIC_SITE_URL ?? "https://boowie.app").replace(/\/$/, "")}/profile/`;
   return `${location.origin}${withBase("/profile/")}`;
 }
 

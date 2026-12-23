@@ -18,7 +18,7 @@ const onest = Onest({ subsets: ["latin"], weight: ["500", "700"], variable: "--f
 // Absolute URLs for link previews: NEXT_PUBLIC_SITE_URL, else Vercel's production domain, else the current one.
 const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ??
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "https://boovie-kappa.vercel.app")
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "https://boowie.app")
 ).replace(/\/$/, "");
 // The page and its link preview in the language this copy of the site was built in.
 const EN = SITE_LANG === "en";
