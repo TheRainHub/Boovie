@@ -13,4 +13,4 @@ bucket_name = "boowie"
 SUPABASE_URL = "https://qqfohfgodrwgzfeudcwr.supabase.co"
 # 20 GB per account.
 QUOTA_BYTES = "21474836480"
-ALLOWED_ORIGINS = "https://boovie-kappa.vercel.app,https://boovie-*.vercel.app,https://therainhub.github.io,capacitor://localhost,https://localhost,http://localhost,http://localhost:3000"
+ALLOWED_ORIGINS = "https://boowie.theraintv94.workers.dev,https://*-boowie.theraintv94.workers.dev,https://boovie-kappa.vercel.app,https://boovie-*.vercel.app,https://therainhub.github.io,capacitor://localhost,https://localhost,http://localhost,http://localhost:3000"

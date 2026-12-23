@@ -45,3 +45,6 @@ next-env.d.ts
 /public/pdf.worker.min.mjs
 /public/ambient-worker.js
 /scripts/content/.manifests/
+
+# cloudflare
+.wrangler/

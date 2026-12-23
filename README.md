@@ -216,9 +216,13 @@ names, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, take prec
 
 ## Deploy
 
-**Vercel** (primary): import the repository at https://vercel.com/new — `vercel.json` sets the build
-(`npm ci` → `npm run build`) and serves `out/` as a static site, with no-cache for the service worker and
-immutable caching for hashed chunks. Every push to `main` redeploys; pull requests get preview URLs.
+**Cloudflare Workers** (primary, free plan): Workers & Pages → *Create* → *Import a repository*; build command
+`npm run build`, deploy command `npx wrangler deploy`. `wrangler.jsonc` serves `out/` as static files and
+`public/_headers` sets the caching (no-cache for the service worker, immutable for hashed chunks). Set
+`NEXT_PUBLIC_SITE_URL` to the site's address in the *build* variables. One file can be at most 25 MiB. Every push to
+`main` redeploys.
+
+**Vercel**: import the repository at https://vercel.com/new — `vercel.json` sets the same build and caching.
 
 **Accounts** (optional — without them the profile and statistics work on each device alone):
 
