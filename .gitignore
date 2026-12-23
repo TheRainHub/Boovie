@@ -48,3 +48,10 @@ next-env.d.ts
 
 # cloudflare
 .wrangler/
+
+# Local Play upload credentials
+*.keystore
+*.jks
+*.p12
+*.dpapi
+**/keystore.properties

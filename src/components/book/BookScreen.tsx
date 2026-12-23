@@ -20,7 +20,7 @@ import { downloadStoreItem, useImports } from "@/lib/library/importer";
 import { claimRemotePositions, useRemoteJump } from "@/lib/library/cloud";
 import { getProgress, journaledPosition, markOpened, updateProgress } from "@/lib/library/repository";
 import { PAPERS, useReaderPrefs } from "@/lib/reader/prefs";
-import { mapChapterIndex } from "@/lib/reader/sync";
+import { companionPosition } from "@/lib/reader/sync";
 import type { BookRecord } from "@/lib/storage/types";
 import { useTheme } from "@/lib/theme";
 import { t } from "@/lib/i18n";
@@ -63,31 +63,26 @@ export function BookScreen() {
     return () => useTheme.getState().sync();
   }, [mode, paperDark]);
 
+  const flushReader = useRef<() => Promise<void>>(null);
   const setMode = useCallback(
     async (next: Mode) => {
       if (next === mode || !book) return;
+      if (next === "listen") await flushReader.current?.();
       // WhisperSync-style hand-off: whichever edition was used last wins; position maps by chapter + fraction.
       if (textBook && audioBook && textChapters && audioChapters) {
         const [tp, ap] = await Promise.all([getProgress(textBook.id), getProgress(audioBook.id)]);
         if (next === "listen" && tp.updatedAt >= ap.updatedAt && tp.updatedAt > 0) {
-          const ai = mapChapterIndex(textChapters, audioChapters, tp.currentChapterIndex);
-          const ch = audioChapters[ai];
-          const frac = textBook.format === "pdf" ? 0 : tp.scrollOffsetOrPage;
-          const time = (ch?.startTime ?? 0) + frac * (ch?.duration ?? 0);
+          const { currentChapterIndex, audioTimestamp: time } = companionPosition(textChapters, audioChapters, tp, textBook.format, true);
+          const ch = audioChapters[currentChapterIndex];
           await openAudioBook(audioBook.id, { time, autoplay: false });
           toast(t("Синхронизировано: {where}", { where: `${ch?.title ?? ""} · ${formatClock(time - (ch?.startTime ?? 0))}` }), "success");
         } else if (next === "listen") {
           await openAudioBook(audioBook.id, { autoplay: false });
         } else if (next === "read" && ap.updatedAt > tp.updatedAt) {
-          const ti = mapChapterIndex(audioChapters, textChapters, ap.currentChapterIndex);
-          const ach = audioChapters[ap.currentChapterIndex];
-          const frac = ach?.duration ? Math.max(0, Math.min(1, (ap.audioTimestamp - (ach.startTime ?? 0)) / ach.duration)) : 0;
-          if (textBook.format === "pdf") {
-            const tch = textChapters[ti];
-            await updateProgress(textBook.id, { currentChapterIndex: ti, scrollOffsetOrPage: tch?.startPage ?? 1 });
-          } else {
-            await updateProgress(textBook.id, { currentChapterIndex: ti, scrollOffsetOrPage: frac });
-          }
+          const position = companionPosition(audioChapters, textChapters, ap, textBook.format, false);
+          const ti = position.currentChapterIndex;
+          await updateProgress(textBook.id, { ...position, pdfOffset: undefined });
+          setForcedAt({ key: readerKey + 1, currentChapterIndex: ti, scrollOffsetOrPage: position.scrollOffsetOrPage });
           setReaderKey((k) => k + 1);
           toast(t("Синхронизировано: {where}", { where: textChapters[ti]?.title ?? "" }), "success");
         }
@@ -96,7 +91,7 @@ export function BookScreen() {
       }
       router.replace(`/book/?id=${book.id}&mode=${next}`, { scroll: false });
     },
-    [audioBook, audioChapters, book, mode, router, textBook, textChapters],
+    [audioBook, audioChapters, book, mode, readerKey, router, textBook, textChapters],
   );
 
   // While the text is open, a newer place from another device is offered instead of moving the page underneath.
@@ -118,7 +113,7 @@ export function BookScreen() {
     const p = jump.progress;
     if (!textBook || !p || jump.bookId !== textBook.id) return;
     useRemoteJump.setState({ bookId: null, progress: null });
-    await updateProgress(textBook.id, { currentChapterIndex: p.currentChapterIndex, scrollOffsetOrPage: p.scrollOffsetOrPage, percentage: p.percentage });
+    await updateProgress(textBook.id, { currentChapterIndex: p.currentChapterIndex, scrollOffsetOrPage: p.scrollOffsetOrPage, pdfOffset: undefined, percentage: p.percentage });
     setForcedAt({ key: readerKey + 1, currentChapterIndex: p.currentChapterIndex, scrollOffsetOrPage: p.scrollOffsetOrPage });
     setReaderKey((k) => k + 1);
   }, [jump, readerKey, textBook]);
@@ -186,7 +181,7 @@ export function BookScreen() {
     if (textBook.format === "pdf") {
       return (
         <>
-          <PdfReader key={`${textBook.id}-${readerKey}`} book={textBook} chapters={textChapters} initialPage={Math.round(at?.scrollOffsetOrPage ?? 1) || 1} toggle={toggle} />
+          <PdfReader initialOffset={at && "pdfOffset" in at ? at.pdfOffset : 0} flushRef={flushReader} key={`${textBook.id}-${readerKey}`} book={textBook} chapters={textChapters} initialPage={Math.round(at?.scrollOffsetOrPage ?? 1) || 1} toggle={toggle} />
           {offer}
         </>
       );
@@ -194,6 +189,7 @@ export function BookScreen() {
     return (
       <>
         <TextReader
+          flushRef={flushReader}
           key={`${textBook.id}-${readerKey}`}
           book={textBook}
           chapters={textChapters}

@@ -33,7 +33,7 @@ export function BookDetailsSheet({ item, onClose, onSelect }: { item: StoreItem 
       handleClassName="bg-t-ink/30"
       backdrop={<CoverBackdrop url={item?.coverUrl} />}
     >
-      {item && <Details key={item.id} item={item} owned={owned?.has(item.id) ?? false} job={jobFor(item)} preview={preview} onDownload={() => void download(item)} onOpen={() => void open(item).then(close)} onSelect={onSelect} />}
+      {item && <Details key={item.id} item={item} owned={owned?.has(item.id) ?? false} job={jobFor(item)} preview={preview} onDownload={() => void download(item)} onOpen={() => void open(item)} onSelect={onSelect} />}
     </Sheet>
   );
 }

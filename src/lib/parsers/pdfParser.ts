@@ -132,6 +132,7 @@ async function renderCover(doc: PDFDocumentProxy): Promise<Blob | undefined> {
 }
 
 export async function parsePdf(file: Blob, fileName: string, onProgress?: ProgressFn, pdfjs?: PdfLib): Promise<ParsedBook> {
+  if (!file.size) throw new ParseError(t("PDF пуст. Выберите другой файл."));
   onProgress?.(0.02, t("Открытие PDF"));
   const lib = pdfjs ?? (await loadPdfjs());
   let doc: PDFDocumentProxy;
@@ -139,7 +140,10 @@ export async function parsePdf(file: Blob, fileName: string, onProgress?: Progre
   try {
     doc = await task.promise;
   } catch (e) {
-    throw new ParseError(t("Не удалось открыть PDF: {error}", { error: (e as Error).message }));
+    await task.destroy().catch(() => undefined);
+    throw new ParseError((e as Error).name === "PasswordException"
+      ? t("PDF защищён паролем. Выберите копию без пароля.")
+      : t("Не удалось открыть PDF. Проверьте файл или скачайте его заново."));
   }
   try {
     const meta = await doc.getMetadata().catch(() => null);

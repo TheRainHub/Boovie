@@ -1,7 +1,9 @@
 "use client";
 
+import { PLAY_BUILD } from "@/lib/distribution";
+
 import { ImageUp, RefreshCw, Search } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { BookCover } from "@/components/ui/BookCover";
 import { Button, cn, SectionTitle, Spinner } from "@/components/ui/primitives";
 import { Sheet } from "@/components/ui/Sheet";
@@ -37,12 +39,6 @@ function Picker({ book, onDone }: { book: BookRecord; onDone: () => void }) {
     setState({ loading: false, results, searched: true });
   }, [square]);
 
-  useEffect(() => {
-    // Search once on open (state updates happen after the network round-trip).
-    const t = setTimeout(() => void run(initial), 0);
-    return () => clearTimeout(t);
-  }, [initial, run]);
-
   const apply = async (c: CoverCandidate) => {
     setApplying(c.id);
     const blob = (await downloadCover(c.full)) ?? (await downloadCover(c.thumb));
@@ -71,6 +67,8 @@ function Picker({ book, onDone }: { book: BookRecord; onDone: () => void }) {
         </div>
       </div>
 
+      {!PLAY_BUILD && <>
+      <p className="mt-5 text-sm text-ink-2">{t("При поиске название и фамилия автора будут отправлены в Apple Books, Google Books и Open Library.")}</p>
       <form
         className="mt-5 flex gap-2"
         onSubmit={(e) => {
@@ -82,7 +80,7 @@ function Picker({ book, onDone }: { book: BookRecord; onDone: () => void }) {
           <Search size={17} strokeWidth={2.1} className="shrink-0 text-ink-2" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t("Название и автор")} placeholder={t("Название — автор")} className="h-full min-w-0 flex-1 bg-transparent text-[16px] font-medium outline-none placeholder:text-ink-3" enterKeyHint="search" />
         </label>
-        <Button type="submit">{t("Найти")}</Button>
+        <Button type="submit" disabled={state.loading || !query.trim()}>{t("Найти")}</Button>
       </form>
 
       <SectionTitle className="mt-6" title={t("Найдено")} action={state.loading ? t("поиск…") : state.results.length} as="h3" />
@@ -110,7 +108,8 @@ function Picker({ book, onDone }: { book: BookRecord; onDone: () => void }) {
         </ul>
       )}
 
-      <div className="mt-7 grid grid-cols-2 gap-2">
+      </>}
+      <div className="mt-7 grid gap-2 min-[420px]:grid-cols-2">
         <Button variant="secondary" icon={<ImageUp size={17} strokeWidth={2} />} onClick={() => fileInput.current?.click()}>
           {t("Свой файл")}
         </Button>

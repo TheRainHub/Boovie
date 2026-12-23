@@ -158,7 +158,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             className={cn(
               "relative z-0 inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition-colors duration-200 disabled:opacity-35",
-              size === "sm" ? "h-8 px-3.5 text-[13px]" : "h-9 px-4 text-[14px]",
+              size === "sm" ? "min-h-9 px-2 text-[13px] sm:px-3.5" : "min-h-9 px-2 text-[14px] sm:px-4",
               active ? (toned ? "text-t-btn-ink" : "text-ink") : toned ? "text-t-ink-2" : "text-ink-2",
             )}
           >
@@ -204,8 +204,25 @@ export function ChipTabs<T extends string>({
   className?: string;
   label: string;
 }) {
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = strip.current;
+    const active = row?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!row || !active) return;
+    const reveal = () => {
+      const bounds = row.getBoundingClientRect();
+      const tab = active.getBoundingClientRect();
+      if (tab.left < bounds.left) row.scrollLeft += tab.left - bounds.left - 8;
+      else if (tab.right > bounds.right) row.scrollLeft += tab.right - bounds.right + 8;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(row);
+    observer.observe(active);
+    return () => observer.disconnect();
+  }, [value]);
   return (
-    <div role="tablist" aria-label={label} className={cn("no-scrollbar flex gap-1.5 overflow-x-auto", className)}>
+    <div ref={strip} role="tablist" aria-label={label} className={cn("no-scrollbar flex gap-1.5 overflow-x-auto", className)}>
       {options.map((o) => (
         <Chip key={o.value} role="tab" aria-selected={o.value === value} active={o.value === value} onClick={() => onChange(o.value)}>
           {o.label}

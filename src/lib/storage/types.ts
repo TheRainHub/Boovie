@@ -98,6 +98,8 @@ export interface ProgressRecord {
   currentChapterIndex: number;
   /** text: fraction 0..1 within chapter · pdf: current page number */
   scrollOffsetOrPage: number;
+  /** Continuous PDF viewport relative to the selected page, in local page strides. */
+  pdfOffset?: number;
   /** audio: global position in seconds */
   audioTimestamp: number;
   /** 0..100 for the whole book */

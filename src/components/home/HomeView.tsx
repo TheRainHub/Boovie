@@ -222,7 +222,7 @@ function Welcome() {
           {/* First visit from a phone's browser: the site can live on the home screen as an app. */}
           <InstallCard toned className="mt-6" />
         </div>
-        <section className="mx-auto mt-12 max-w-[600px]">
+        {picks.length > 0 && <section className="mx-auto mt-12 max-w-[600px]">
           <div className="flex items-baseline justify-between px-5">
             <h2 className="text-[18px] font-bold">{t("Или возьмите в магазине")}</h2>
             <Link href="/store/" className="text-[14px] font-semibold text-t-ink-2">{t("Все")} {STORE_ITEMS.length}</Link>
@@ -234,7 +234,7 @@ function Welcome() {
               </Link>
             ))}
           </div>
-        </section>
+        </section>}
         {inputs}
       </main>
     </DropTarget>

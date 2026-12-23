@@ -17,7 +17,7 @@ import { useState } from "react";
 
 /** The account's books that aren't on this device: download one here (its place comes with it), or drop it. */
 export function CloudShelf({ className }: { className?: string }) {
-  const entries = useCloudShelf();
+  const entries = useCloudShelf()?.filter((entry) => !entry.storeId || !!storeItem(entry.storeId));
   const signedIn = useIdentity((s) => s.status === "signedIn");
   if (!signedIn || !entries?.length) return null;
   return (

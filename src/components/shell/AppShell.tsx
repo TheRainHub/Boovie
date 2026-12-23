@@ -33,7 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const lang = useLang();
   useEffect(() => markHydrated(), []);
   useEffect(() => {
-    const section = [["/library", t("Книги")], ["/store", t("Магазин")], ["/profile", t("Профиль")], ["/settings", t("Настройки")], ["/book", t("Книга")], ["/wrapped", t("Итоги года")]]
+    const section = [["/privacy", t("Политика конфиденциальности")], ["/delete-account", t("Удалить аккаунт")], ["/library", t("Книги")], ["/store", t("Магазин")], ["/profile", t("Профиль")], ["/settings", t("Настройки")], ["/book", t("Книга")], ["/wrapped", t("Итоги года")]]
       .find(([p]) => pathname?.startsWith(p))?.[1];
     const want = section ? `${section} · Boowie` : t("Boowie — книги и аудиокниги");
     document.title = want;
@@ -152,7 +152,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       {!immersive && <MiniPlayer />}
       <FullPlayer />
       {!immersive && <InstallSheet />}
-      <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--sat)+10px)] z-[80] flex flex-col items-center gap-2 px-4" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-0 z-[80] flex max-h-[65dvh] flex-col items-center gap-2 px-4"
+        style={{ top: immersive ? "calc(var(--sat) + 64px)" : "calc(var(--sat) + 10px)" }} aria-live="polite">
         <ImportTray />
         <Toaster />
       </div>

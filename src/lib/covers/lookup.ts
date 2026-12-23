@@ -22,10 +22,18 @@ export interface CoverCandidate {
 }
 
 const TIMEOUT = 7000;
+const blockedUntil = new Map<string, number>();
 
 async function getJson<T>(url: string): Promise<T | null> {
   try {
+    const provider = new URL(url).origin;
+    if ((blockedUntil.get(provider) ?? 0) > Date.now()) return null;
     const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT), mode: "cors", credentials: "omit" });
+    if (res.status === 429) {
+      const after = res.headers.get("Retry-After");
+      const until = after && !/^\d+$/.test(after) ? Date.parse(after) : Date.now() + Number(after) * 1000;
+      blockedUntil.set(provider, Math.max(until || 0, Date.now() + 60_000));
+    }
     return res.ok ? ((await res.json()) as T) : null;
   } catch {
     return null;

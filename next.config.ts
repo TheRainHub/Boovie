@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
   // every page here is a static shell that renders local (IndexedDB) data on the client.
   reactStrictMode: true,
   turbopack: {
+    resolveAlias: process.env.NEXT_PUBLIC_DISTRIBUTION === "play"
+      ? { "@/data/catalog.generated.json": "./src/data/catalog.empty.json" }
+      : {},
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

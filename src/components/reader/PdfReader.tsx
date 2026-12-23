@@ -2,11 +2,11 @@
 
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { Bookmark, BookmarkCheck, Contrast, List, ScrollText, BookOpen, ZoomIn, ZoomOut } from "lucide-react";
-import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useImperativeHandle, type Ref, useRef, useState, type ReactNode } from "react";
 import { cn, IconButton, Slider, Spinner } from "@/components/ui/primitives";
 import { toast } from "@/components/ui/Toaster";
 import { useProgress, type ChapterMeta } from "@/lib/library/hooks";
-import { addBookmark, markChaptersComplete, removeBookmark, updateProgress } from "@/lib/library/repository";
+import { addBookmark, journalPosition, markChaptersComplete, removeBookmark, updateProgress } from "@/lib/library/repository";
 import { loadPdfjs, type PdfLib } from "@/lib/pdf/pdfjs";
 import { PAPERS, useReaderPrefs } from "@/lib/reader/prefs";
 import { recordFinish, recordPage } from "@/lib/stats/activity";
@@ -70,7 +70,7 @@ const PdfPage = memo(function PdfPage({
   );
 });
 
-export function PdfReader({ book, chapters, initialPage, toggle }: { book: BookRecord; chapters: ChapterMeta[]; initialPage: number; toggle?: ReactNode }) {
+export function PdfReader({ book, chapters, initialPage, initialOffset = 0, toggle, flushRef }: { initialOffset?: number; flushRef?: Ref<() => Promise<void>>; book: BookRecord; chapters: ChapterMeta[]; initialPage: number; toggle?: ReactNode }) {
   const prefs = useReaderPrefs();
   const paper = PAPERS[prefs.paper];
   const progress = useProgress(book.id);
@@ -86,7 +86,8 @@ export function PdfReader({ book, chapters, initialPage, toggle }: { book: BookR
   const [width, setWidth] = useState(0);
   const [visibleSet, setVisibleSet] = useState<Set<number>>(() => new Set([page]));
   const scroller = useRef<HTMLDivElement>(null);
-  const restored = useRef(false);
+  const [offset, setOffset] = useState(prefs.pdfMode === "paged" ? 0 : initialOffset);
+  const anchor = useRef(page - 1 + (prefs.pdfMode === "paged" ? 0 : initialOffset));
   const pointer = useRef<{ x: number; y: number } | null>(null);
 
   // Show the HUD briefly on open so the controls are discoverable, then get out of the way —
@@ -143,8 +144,9 @@ export function PdfReader({ book, chapters, initialPage, toggle }: { book: BookR
   }, [aspect, paged, zoom]);
 
   // Continuous mode: lazy-render pages near the viewport and track the current page.
-  useEffect(() => {
-    if (paged || !doc || !scroller.current || !width) return;
+  useLayoutEffect(() => {
+    if (paged) { anchor.current = page - 1; return; }
+    if (!doc || !scroller.current || !width) return;
     const root = scroller.current;
     const io = new IntersectionObserver(
       (entries) => {
@@ -160,23 +162,29 @@ export function PdfReader({ book, chapters, initialPage, toggle }: { book: BookR
       },
       { root, rootMargin: "150% 0px" },
     );
-    root.querySelectorAll("[data-page]").forEach((n) => io.observe(n));
+    // Use the rendered stride (including gap and CSS rounding), both on first paint and after
+    // the scrollbar, zoom or rotation changes the width. Browser scroll anchoring is disabled.
+    const pages = root.querySelectorAll<HTMLElement>("[data-page]");
+    const stride = pages.length > 1
+      ? pages[1].getBoundingClientRect().top - pages[0].getBoundingClientRect().top
+      : width * aspect + 12;
+    if (stride <= 0) { io.disconnect(); return; }
+    pages.forEach((node) => io.observe(node));
+    root.scrollTop = anchor.current * stride;
     const onScroll = () => {
-      const mid = root.scrollTop + root.clientHeight * 0.4;
-      const gap = 12;
-      const h = width * aspect + gap;
-      setPage(Math.max(1, Math.min(doc.numPages, Math.floor((mid - 80) / h) + 1)));
+      if (Math.abs(root.scrollTop - anchor.current * stride) < 1) return;
+      anchor.current = Math.max(0, root.scrollTop / stride);
+      const current = Math.floor(anchor.current + Math.min(0.45, root.clientHeight * 0.35 / stride)) + 1;
+      const selected = Math.min(doc.numPages, current);
+      setPage(selected);
+      setOffset(anchor.current - (selected - 1));
     };
     root.addEventListener("scroll", onScroll, { passive: true });
-    if (!restored.current) {
-      restored.current = true;
-      root.scrollTop = (page - 1) * (width * aspect + 12);
-    }
     return () => {
       io.disconnect();
       root.removeEventListener("scroll", onScroll);
     };
-    // page intentionally excluded: only the initial restore reads it.
+    // Rebuild observers on layout changes only. Page turns update the anchor in goTo/onScroll.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aspect, doc, paged, width]);
 
@@ -203,20 +211,46 @@ export function PdfReader({ book, chapters, initialPage, toggle }: { book: BookR
     }
   }, [book.id, doc, numPages, page]);
 
+  const pending = useRef<(() => Promise<void>) | null>(null);
+  useImperativeHandle(flushRef, () => async () => { await pending.current?.(); }, []);
+  useEffect(() => {
+    const flush = () => { void pending.current?.(); };
+    const hide = () => { if (document.hidden) flush(); };
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
+
   useEffect(() => {
     if (!doc) return;
+    const position = { currentChapterIndex: chapterIndex, scrollOffsetOrPage: page, pdfOffset: paged ? 0 : offset, percentage: (page / numPages) * 100 };
+    pending.current = () => {
+      pending.current = null;
+      journalPosition(book.id, position);
+      return updateProgress(book.id, position);
+    };
     const timer = setTimeout(() => {
-      void updateProgress(book.id, { currentChapterIndex: chapterIndex, scrollOffsetOrPage: page, percentage: (page / numPages) * 100 });
+      void pending.current?.();
       const done = chapters.filter((c) => (c.endPage ?? 0) < page || page === numPages).map((c) => c.index);
       if (done.length) void markChaptersComplete(book.id, done);
     }, 400);
     return () => clearTimeout(timer);
-  }, [book.id, chapterIndex, chapters, doc, numPages, page]);
+  }, [book.id, chapterIndex, chapters, doc, numPages, offset, page, paged]);
 
   const goTo = (p: number) => {
     const target = Math.max(1, Math.min(numPages, p));
+    anchor.current = target - 1;
+    setOffset(0);
     setPage(target);
-    if (!paged && scroller.current) scroller.current.scrollTop = (target - 1) * (width * aspect + 12);
+    if (!paged && scroller.current) {
+      const first = scroller.current.querySelector<HTMLElement>("[data-page]");
+      const requested = scroller.current.querySelector<HTMLElement>('[data-page="' + target + '"]');
+      if (first && requested) scroller.current.scrollTop = requested.getBoundingClientRect().top - first.getBoundingClientRect().top;
+    }
   };
   const next = () => { goTo(page + 1); setHud(false); };
   const prev = () => { goTo(page - 1); setHud(false); };
@@ -253,7 +287,7 @@ export function PdfReader({ book, chapters, initialPage, toggle }: { book: BookR
       <div
         ref={scroller}
         className={cn("absolute inset-0 overscroll-contain", paged ? (zoom > 1 ? "overflow-auto" : "overflow-hidden") : "overflow-y-auto")}
-        style={{ paddingTop: "calc(var(--sat) + 72px)", paddingBottom: "calc(var(--sab) + 96px)" }}
+        style={{ overflowAnchor: "none", paddingTop: "calc(var(--sat) + 72px)", paddingBottom: paged ? "calc(var(--sab) + 96px)" : `max(calc(var(--sab) + 96px), calc(100dvh - ${width * aspect}px))` }}
         onPointerDown={(e) => { pointer.current = { x: e.clientX, y: e.clientY }; }}
         onPointerUp={(e) => {
           const p = pointer.current;

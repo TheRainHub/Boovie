@@ -9,7 +9,7 @@ import { extractZipEntry, isZip, listZip } from "../parsers/zipStream";
 import { getDB } from "../storage/db";
 import { requestPersistentStorage } from "../storage/blobStore";
 import { isImageName, planImport, type PickedFile } from "./grouping";
-import { linkCompanions, saveParsedBook } from "./repository";
+import { linkCompanions, saveLocalBook, saveParsedBook } from "./repository";
 import { narratorOf, synopsisOf, type StoreItem } from "@/data/catalog";
 import { pl, t } from "../i18n";
 
@@ -18,7 +18,7 @@ export interface ImportJob {
   label: string;
   progress: number; // 0..1
   stage: string;
-  status: "running" | "done" | "error";
+  status: "running" | "done" | "skipped" | "error";
   error?: string;
   bookId?: string;
   storeId?: string;
@@ -123,16 +123,21 @@ async function expandArchives(files: PickedFile[], report: (stage: string) => vo
  * CD/Disc subfolders merged, cover.jpg/folder.jpg as the cover); loose audio files picked together form one
  * book too; every document becomes its own book. Covers are completed in the background (see ensureCover).
  */
-export async function importLocalFiles(files: File[]): Promise<string[]> {
+export async function importLocalFiles(files: File[], options: { fromLibrarr?: boolean } = {}): Promise<string[]> {
   void requestPersistentStorage();
   const ids: string[] = [];
+  const save = options.fromLibrarr ? saveParsedBook : saveLocalBook;
   const { upsert } = useImports.getState();
 
-  const run = async (label: string, work: (report: (p: number, stage?: string) => void) => Promise<string>) => {
+  const run = async (label: string, work: (report: (p: number, stage?: string) => void) => Promise<string | null>) => {
     const id = `job-${++jobSeq}`;
     upsert({ id, label, progress: 0, stage: t("Подготовка"), status: "running" });
     try {
       const bookId = await work((p, stage) => upsert({ id, progress: p, ...(stage ? { stage } : {}) }));
+      if (!bookId) {
+        upsert({ id, status: "skipped", stage: t("Уже в библиотеке") });
+        return;
+      }
       upsert({ id, progress: 1, stage: t("Готово"), status: "done", bookId });
       ids.push(bookId);
       void ensureCover(bookId).catch(() => undefined);
@@ -165,6 +170,10 @@ export async function importLocalFiles(files: File[]): Promise<string[]> {
     return ids;
   }
 
+  if (plan.ignored.length) {
+    upsert({ id: `job-${++jobSeq}`, label: t("Пропущено файлов: {n}", { n: plan.ignored.length }),
+      status: "error", error: t("Неподдерживаемый формат: {files}", { files: plan.ignored.slice(0, 3).map((f) => f.name).join(", ") }) });
+  }
   for (const g of plan.audioGroups) {
     const label = g.folderName ?? (g.audio.length === 1 ? g.audio[0].name : `${g.audio.length} ${pl(g.audio.length, "аудиофайл|аудиофайла|аудиофайлов")}`);
     await run(label, async (report) => {
@@ -175,14 +184,14 @@ export async function importLocalFiles(files: File[]): Promise<string[]> {
         coverSource = "folder";
       }
       report(0.85, t("Сохранение на устройство"));
-      return saveParsedBook(parsed, { coverSource });
+      return save(parsed, { coverSource });
     });
   }
   for (const f of plan.documents) {
     await run(f.name, async (report) => {
       const parsed = await parseBookFile(f.blob, f.name, (p, s) => report(p * 0.85, s), { probeDuration });
       report(0.9, t("Сохранение на устройство"));
-      return saveParsedBook(parsed);
+      return save(parsed);
     });
   }
   return ids;

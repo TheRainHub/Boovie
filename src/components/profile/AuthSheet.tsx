@@ -1,5 +1,7 @@
 "use client";
 
+import { PrivacyLinks } from "@/components/PrivacyLinks";
+
 import { MailCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Sheet } from "@/components/ui/Sheet";
@@ -110,6 +112,12 @@ export function AuthSheet({ mode, onMode, onClose }: { mode: AuthMode | null; on
                 aria-label={t("Пароль")}
                 className={field}
               />
+            )}
+            {(mode === "signup" || mode === "signin") && (
+              <div className="text-sm leading-relaxed text-ink-2">
+                {t("После входа Boowie синхронизирует профиль, список книг, позиции, заметки и статистику с Supabase. Загрузка самих файлов в облако включается отдельно. Можно читать без аккаунта.")}
+                <PrivacyLinks />
+              </div>
             )}
             {error && <p className="px-1 text-[14px] font-medium text-[#B3261E] dark:text-[#F2B8B5]" role="alert">{error}</p>}
             <Button type="submit" size="lg" className="mt-1.5 w-full" disabled={!ready || busy}>

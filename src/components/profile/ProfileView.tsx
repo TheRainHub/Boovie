@@ -1,5 +1,7 @@
 "use client";
 
+import { PrivacyLinks } from "@/components/PrivacyLinks";
+
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronLeft, Settings } from "lucide-react";
 import Link from "next/link";
@@ -228,6 +230,7 @@ export function ProfileView() {
       {rows && <YearMap rows={rows} />}
       {badges && <Achievements list={badges} />}
 
+      <PrivacyLinks />
       <AuthSheet
         mode={sheet}
         onMode={setAuth}

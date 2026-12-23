@@ -1,6 +1,6 @@
 import { withBase } from "@/lib/basePath";
 import { getLang, t } from "@/lib/i18n";
-import data from "./catalog.generated.json";
+import data from "@/data/catalog.generated.json";
 
 export type CategoryId = "classics" | "scifi" | "detective" | "adventure" | "science" | "design" | "psychology" | "tech" | "bio";
 

@@ -57,4 +57,8 @@ if (locales.includes('en')) {
 
 renameSync(ruDir, out);
 if (!existsSync(join(out, 'index.html'))) throw new Error('the build left no out/index.html');
+if (process.env.NEXT_PUBLIC_DISTRIBUTION === 'play') {
+  for (const dir of ['audio', 'books', 'covers']) rmSync(join(out, 'store', dir), { recursive: true, force: true });
+  rmSync(join(out, 'og.jpg'), { force: true });
+}
 execSync('node scripts/generate-sw-manifest.mjs', { stdio: 'inherit' });

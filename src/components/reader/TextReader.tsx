@@ -1,7 +1,7 @@
 "use client";
 
 import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, List, Type } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useImperativeHandle, type Ref, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn, IconButton, Slider, Spinner } from "@/components/ui/primitives";
 import { toast } from "@/components/ui/Toaster";
 import { useFileUrl, useProgress, type ChapterMeta } from "@/lib/library/hooks";
@@ -48,8 +48,9 @@ const FOOT = 40; // running footer height
  * (chapter index + fraction of the chapter) on every page turn.
  */
 export function TextReader({
-  book, chapters, initialChapter, initialFraction, toggle,
+  book, chapters, initialChapter, initialFraction, toggle, flushRef,
 }: {
+  flushRef?: Ref<() => Promise<void>>;
   book: BookRecord;
   chapters: ChapterMeta[];
   initialChapter: number;
@@ -203,17 +204,18 @@ export function TextReader({
   }, [book.id, chapterIndex, chapters, fraction, html, page, pages, paged, scrollFrac]);
 
   // Leaving the app right after a page turn must not lose it: save at once when the page is hidden.
-  const saveNow = useRef<() => void>(() => undefined);
+  const saveNow = useRef<() => Promise<void>>(async () => undefined);
+  useImperativeHandle(flushRef, () => () => saveNow.current(), []);
   useEffect(() => {
-    saveNow.current = () => {
+    saveNow.current = async () => {
       if (html === null) return;
       const pos = { currentChapterIndex: chapterIndex, scrollOffsetOrPage: fractionRef.current, percentage: textPercentage(chapters, chapterIndex, fractionRef.current) };
       journalPosition(book.id, pos);
-      void updateProgress(book.id, pos);
+      await updateProgress(book.id, pos);
     };
   });
   useEffect(() => {
-    const onHide = () => document.visibilityState === "hidden" && saveNow.current();
+    const onHide = () => { if (document.hidden) void saveNow.current(); };
     const onPageHide = () => saveNow.current();
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("pagehide", onPageHide);

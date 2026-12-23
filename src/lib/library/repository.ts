@@ -1,4 +1,5 @@
-import { deleteFiles, newId, putFile, revokeFileUrls } from "../storage/blobStore";
+import { deleteFiles, fileRange, newId, putFile, revokeFileUrls } from "../storage/blobStore";
+import { companionPosition } from "../reader/sync";
 import { getDB } from "../storage/db";
 import type { BookRecord, Bookmark, ChapterRecord, LibrarrSource, ProgressRecord } from "../storage/types";
 import type { ParsedBook } from "../parsers/types";
@@ -19,6 +20,39 @@ export interface SaveOptions {
   /** The book's key in the account (see library/cloud.ts); by default from the store id or the file. */
   syncKey?: string;
   source?: LibrarrSource;
+}
+
+// A sync key uses only a short prefix. Verify every source byte before skipping a local import.
+async function sameSources(ids: string[], parsed: ParsedBook) {
+  if (ids.length !== parsed.sources.length) return false;
+  const files = await getDB().files.bulkGet(ids);
+  const chunk = 2 * 1024 * 1024;
+  for (const [i, { blob }] of parsed.sources.entries()) {
+    if (files[i]?.size !== blob.size) return false;
+    for (let start = 0; start < blob.size; start += chunk) {
+      const end = Math.min(blob.size, start + chunk);
+      const old = await fileRange(ids[i], start, end);
+      if (!old || old.size !== end - start) return false;
+      const a = new Uint8Array(await old.arrayBuffer());
+      const b = new Uint8Array(await blob.slice(start, end).arrayBuffer());
+      for (let j = 0; j < a.length; j++) if (a[j] !== b[j]) return false;
+    }
+  }
+  return true;
+}
+
+export async function saveLocalBook(parsed: ParsedBook, opts: Pick<SaveOptions, "coverSource"> = {}) {
+  const syncKey = parsed.sources[0] && await contentKey(parsed.format, sizeOf(parsed), parsed.sources[0].blob).catch(() => undefined);
+  const save = async () => {
+    if (syncKey) {
+      const candidates = await getDB().books.where("syncKey").equals(syncKey).toArray();
+      for (const book of candidates) {
+        if (await sameSources(book.sourceFileIds, parsed).catch(() => false)) return null;
+      }
+    }
+    return saveParsedBook(parsed, { ...opts, syncKey });
+  };
+  return syncKey && navigator.locks ? navigator.locks.request("boowie-import-" + syncKey, save) : save();
 }
 
 /** Persist a parsed book: blobs first (OPFS/IndexedDB), then records in one transaction. */
@@ -184,7 +218,20 @@ export async function updateBookInfo(bookId: string, info: BookInfo, chapterTitl
 
 export async function linkCompanions(aId: string, bId: string): Promise<void> {
   const db = getDB();
-  await db.transaction("rw", db.books, async () => {
+  await db.transaction("rw", db.books, db.chapters, db.progress, async () => {
+    const [a, b] = await db.books.bulkGet([aId, bId]);
+    if (!a || !b || (a.format === "audio") === (b.format === "audio")) return;
+    const [ap, bp] = await Promise.all([getProgress(aId), getProgress(bId)]);
+    const [source, target] = ap.updatedAt > bp.updatedAt ? [ap, bp] : [bp, ap];
+    // Publish the link and the initial position together. Keep any progress restored from the account.
+    if (source.updatedAt && !target.updatedAt) {
+      const [from, to] = await Promise.all([getChapters(source.bookId), getChapters(target.bookId)]);
+      if (from.length && to.length) {
+        const text = a.format === "audio" ? b : a;
+        const pos = companionPosition(from, to, source, text.format, source.bookId === text.id);
+        await db.progress.put({ ...target, ...pos, updatedAt: source.updatedAt });
+      }
+    }
     await db.books.update(aId, { companionId: bId });
     await db.books.update(bId, { companionId: aId });
   });
@@ -223,7 +270,7 @@ export async function updateProgress(bookId: string, patch: Partial<Omit<Progres
  * then may be cut off (the app suspended or closed). It is merged back when the book opens and at startup.
  */
 const JOURNAL_KEY = "boowie-reading-journal";
-export type JournalEntry = Partial<Pick<ProgressRecord, "currentChapterIndex" | "scrollOffsetOrPage" | "audioTimestamp" | "percentage">> & { at: number };
+export type JournalEntry = Partial<Pick<ProgressRecord, "currentChapterIndex" | "scrollOffsetOrPage" | "pdfOffset" | "audioTimestamp" | "percentage">> & { at: number };
 
 function readJournal(): Record<string, JournalEntry> {
   try {

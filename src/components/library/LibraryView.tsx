@@ -1,5 +1,7 @@
 "use client";
 
+import { PLAY_BUILD } from "@/lib/distribution";
+
 import { AudioLines, BookOpen, FilePlus2, FolderPlus, Headphones, ImageIcon, LayoutGrid, Library, MoreHorizontal, PencilLine, Plus, Settings, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -333,12 +335,12 @@ function EmptyState({ onFiles, onFolder }: { onFiles: () => void; onFolder: () =
     <section className="px-5 pt-10 sm:px-8">
       <p className="display text-[30px]">{t("Книг пока нет")}</p>
       <p className="mt-3 max-w-[420px] text-[16px] leading-[1.5] text-ink-2">
-        {t("Добавьте файлы или папку с аудиокнигой — или возьмите классику в магазине. Всё работает без интернета.")}
+        {PLAY_BUILD ? t("Добавьте книги с устройства. После импорта их можно читать и слушать без интернета.") : t("Добавьте файлы или папку с аудиокнигой — или возьмите классику в магазине. Всё работает без интернета.")}
       </p>
       <div className="mt-7 grid max-w-[420px] gap-2.5">
         <Button size="lg" icon={<FilePlus2 size={19} strokeWidth={2} />} onClick={onFiles}>{t("Добавить файлы")}</Button>
         <Button size="lg" variant="secondary" icon={<FolderPlus size={19} strokeWidth={2} />} onClick={onFolder}>{t("Папку с аудиокнигой")}</Button>
-        <Link href="/store/" className="mt-1"><Button size="lg" variant="ghost" className="w-full">{t("Открыть магазин")}</Button></Link>
+        {!PLAY_BUILD && <Link href="/store/" className="mt-1 py-3 text-center font-semibold">{t("Открыть магазин")}</Link>}
       </div>
     </section>
   );
