@@ -41,6 +41,7 @@ export const EN: Record<string, string> = {
   "При включении Boowie отправит добавленные книги, озвучку и обложки в Cloudflare R2, чтобы вы могли скачать их на других устройствах. Отключение не удаляет загруженные копии.": "Enabling this sends your imported books, narration and covers to Cloudflare R2 so you can download them on other devices. Turning it off leaves uploaded copies in place.",
   "При запуске текст книги будет отправлен в ElevenLabs. Используйте только тексты, которые вам разрешено передавать.": "Starting narration will send the book text to ElevenLabs. Only send text you have permission to share.",
   "Загрузка отключена в настройках": "Uploads are disabled in Settings",
+  "Открываем библиотеку…": "Opening library…",
   "Главная": "Home",
   "Слушаю": "Listening",
   "Читаю": "Reading",

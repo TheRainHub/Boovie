@@ -7,6 +7,10 @@ page.setDefaultTimeout(15000);
 const errors = [];
 const lookups = [];
 page.on('pageerror', e => errors.push(e.message));
+page.on('response', r => {
+  const url = new URL(r.url());
+  if (url.pathname.endsWith('.txt') && url.searchParams.has('_rsc') && !r.ok()) errors.push(url.pathname + ' ' + r.status());
+});
 await page.route('**/*', route => {
   const url = new URL(route.request().url());
   if (/itunes\.apple|googleapis|openlibrary/.test(url.hostname)) lookups.push(url.hostname);

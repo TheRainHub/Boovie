@@ -105,7 +105,7 @@ export function LibraryView() {
           <>
             <div className="mt-4 flex items-center gap-2 pl-5 pr-3 sm:mt-5 sm:pl-8 sm:pr-6">
               <ChipTabs
-                className="min-w-0 flex-1"
+                className="min-w-0 flex-1 max-[480px]:[&_button]:px-2 max-[480px]:[&_button]:text-[13px]"
                 label={t("Фильтр книг")}
                 value={filter}
                 onChange={setFilter}
