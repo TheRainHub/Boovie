@@ -198,6 +198,14 @@ button,
   background: rgb(214 160 60 / 0.3);
 }
 
+/* Read-along: the passage being heard. */
+.book-content::highlight(voice) {
+  background-color: rgb(180 81 44 / 0.2);
+}
+[data-paper="dark"] .book-content::highlight(voice) {
+  background-color: rgb(217 140 104 / 0.3);
+}
+
 /* Big navigation words and screen titles. */
 @utility display {
   font-weight: 800;

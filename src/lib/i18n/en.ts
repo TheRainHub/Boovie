@@ -1,5 +1,8 @@
 /** English for the interface, keyed by the Russian source text (see `./index.ts`). Plurals: "one|other". */
 export const EN: Record<string, string> = {
+  "Слушать с этой страницы": "Listen from this page",
+  "Слушать отсюда": "Listen from here",
+  "К голосу": "To the voice",
   "PDF пуст. Выберите другой файл.": "This PDF is empty. Choose another file.",
   "PDF защищён паролем. Выберите копию без пароля.": "This PDF is password protected. Choose an unlocked copy.",
   "Не удалось открыть PDF. Проверьте файл или скачайте его заново.": "Could not open this PDF. Check the file or download it again.",
@@ -288,7 +291,7 @@ export const EN: Record<string, string> = {
   "Психология": "Psychology",
   "Технологии": "Technology",
   "Биографии": "Biographies",
-  "Все книги — общественное достояние: авторы и переводчики умерли больше 70 лет назад, книги изданы до 1931 года. Русская классика — из открытого корпуса русской прозы, английские издания — Standard Ebooks (CC0). Аудиокниги озвучены RHVoice.": "Every book here is in the public domain: authors and translators died more than 70 years ago and the books were published before 1931. Russian classics come from an open corpus of Russian prose, English editions from Standard Ebooks (CC0). Audiobooks are narrated by RHVoice.",
+  "Все книги — общественное достояние: авторы и переводчики умерли больше 70 лет назад, книги изданы до 1931 года. Русская классика — из открытого корпуса русской прозы, английские издания — Standard Ebooks (CC0). «Собака Баскервилей» переведена и озвучена нейросетями. Остальные аудиокниги озвучены RHVoice.": "Every book here is in the public domain: authors and translators died more than 70 years ago and the books were published before 1931. Russian classics come from an open corpus of Russian prose, English editions from Standard Ebooks (CC0). The Russian “Hound of the Baskervilles” is translated and narrated by neural networks. The other audiobooks are narrated by RHVoice.",
   "Аудиокнига недели": "Audiobook of the week",
   "Выбор редакции": "Editors' pick",
   "Скачать": "Download",
@@ -324,6 +327,8 @@ export const EN: Record<string, string> = {
   "Текст — Standard Ebooks (CC0).": "Text: Standard Ebooks (CC0).",
   "Текст — открытый корпус русской прозы.": "Text: an open corpus of Russian prose.",
   "Озвучено синтезатором речи RHVoice.": "Narrated by the RHVoice speech synthesizer.",
+  "Оригинал — общественное достояние. Перевод сделан нейросетью для Boowie.": "The original is in the public domain. Translated for Boowie by a neural network.",
+  "Голоса синтезированы нейросетью Qwen3-TTS.": "The voices are synthesized by the Qwen3-TTS neural network.",
   "Обложка: {credit}.": "Cover: {credit}.",
   "Скачать в библиотеку": "Download to library",
   "Сохранено на устройстве — доступно без интернета": "Saved on this device — available offline",

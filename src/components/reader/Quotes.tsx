@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Highlighter, Pilcrow, Share2, Trash2, X } from "lucide-react";
+import { Copy, Headphones, Highlighter, Pilcrow, Share2, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/primitives";
 import { Sheet } from "@/components/ui/Sheet";
 import { locale, t } from "@/lib/i18n";
@@ -12,7 +12,9 @@ import type { PaperColors } from "./DictionaryCard";
  * paragraph, or keep it as a quote (marked in the text, listed with the bookmarks). Out of the selection's way,
  * like the dictionary card.
  */
-export function QuoteBar({ place, paper, onSave, onShare, onParagraph, onClose }: {
+export function QuoteBar({ place, paper, onSave, onShare, onParagraph, onListen, onClose }: {
+  /** Hear the audio edition from here (absent without one made for this text). */
+  onListen?: () => void;
   place: "top" | "bottom";
   paper: PaperColors;
   onSave: () => void;
@@ -43,6 +45,11 @@ export function QuoteBar({ place, paper, onSave, onShare, onParagraph, onClose }
         {onParagraph && (
           <button type="button" className={btn} onClick={onParagraph}>
             <Pilcrow size={18} strokeWidth={2.1} /> {t("Абзац")}
+          </button>
+        )}
+        {onListen && (
+          <button type="button" className={icon} onClick={onListen} aria-label={t("Слушать отсюда")} title={t("Слушать отсюда")}>
+            <Headphones size={19} strokeWidth={2.1} />
           </button>
         )}
         <button type="button" className={icon} onClick={onSave} aria-label={t("Сохранить цитату")} title={t("Сохранить цитату")}>

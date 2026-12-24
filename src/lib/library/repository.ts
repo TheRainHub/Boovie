@@ -1,5 +1,6 @@
 import { deleteFiles, fileRange, newId, putFile, revokeFileUrls } from "../storage/blobStore";
 import { companionPosition } from "../reader/sync";
+import { loadTiming, timedPosition } from "../reader/timing";
 import { getDB } from "../storage/db";
 import type { BookRecord, Bookmark, ChapterRecord, LibrarrSource, ProgressRecord } from "../storage/types";
 import type { ParsedBook } from "../parsers/types";
@@ -20,6 +21,8 @@ export interface SaveOptions {
   /** The book's key in the account (see library/cloud.ts); by default from the store id or the file. */
   syncKey?: string;
   source?: LibrarrSource;
+  /** Read-along timing of a store audiobook (lib/reader/timing.ts). */
+  timing?: Blob;
 }
 
 // A sync key uses only a short prefix. Verify every source byte before skipping a local import.
@@ -80,6 +83,12 @@ export async function saveParsedBook(parsed: ParsedBook, opts: SaveOptions = {})
       fileIds.push(rec.id);
     }
 
+    let timingFileId: string | undefined;
+    if (opts.timing) {
+      timingFileId = (await putFile(opts.timing, { bookId, name: "timing.json", role: "asset", mime: "application/json" })).id;
+      fileIds.push(timingFileId);
+    }
+
     const chapters: ChapterRecord[] = parsed.chapters.map((c, index) => {
       let content = "";
       if (parsed.format === "audio") content = sourceIds[c.sourceIndex ?? 0];
@@ -125,6 +134,7 @@ export async function saveParsedBook(parsed: ParsedBook, opts: SaveOptions = {})
       pageCount: parsed.pageCount,
       totalChars: chapters.reduce((s, c) => s + (c.charCount ?? 0), 0) || undefined,
       sourceFileIds: sourceIds,
+      timingFileId,
       source: opts.source,
       syncKey: opts.syncKey
         ?? (opts.storeId ? `store:${opts.storeId}` : parsed.sources[0] ? await contentKey(parsed.format, sizeOf(parsed), parsed.sources[0].blob).catch(() => undefined) : undefined),
@@ -218,6 +228,8 @@ export async function updateBookInfo(bookId: string, info: BookInfo, chapterTitl
 
 export async function linkCompanions(aId: string, bId: string): Promise<void> {
   const db = getDB();
+  // Read before the transaction: files outside the database would end it.
+  const timing = (await Promise.all((await db.books.bulkGet([aId, bId])).map((b) => loadTiming(b)))).find(Boolean);
   await db.transaction("rw", db.books, db.chapters, db.progress, async () => {
     const [a, b] = await db.books.bulkGet([aId, bId]);
     if (!a || !b || (a.format === "audio") === (b.format === "audio")) return;
@@ -229,6 +241,10 @@ export async function linkCompanions(aId: string, bId: string): Promise<void> {
       if (from.length && to.length) {
         const text = a.format === "audio" ? b : a;
         const pos = companionPosition(from, to, source, text.format, source.bookId === text.id);
+        const toAudio = source.bookId === text.id;
+        const exact = timing && timedPosition(timing, source, toAudio ? from : to, toAudio);
+        if (exact?.audioTimestamp !== undefined) pos.audioTimestamp = exact.audioTimestamp;
+        else if (exact?.scrollOffsetOrPage !== undefined) Object.assign(pos, { currentChapterIndex: exact.currentChapterIndex, scrollOffsetOrPage: exact.scrollOffsetOrPage });
         await db.progress.put({ ...target, ...pos, updatedAt: source.updatedAt });
       }
     }

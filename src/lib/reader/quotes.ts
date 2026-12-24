@@ -36,6 +36,25 @@ export function rangeOffsets(root: HTMLElement, range: Range): { text: string; s
   return { text, start, end: start + text.length };
 }
 
+/** The range of `root`'s text between two character offsets. */
+export function textRange(root: HTMLElement, start: number, end: number): Range | null {
+  let pos = 0;
+  let range: Range | null = null;
+  for (const node of textNodes(root)) {
+    const to = pos + node.data.length;
+    if (!range && to > start) {
+      range = document.createRange();
+      range.setStart(node, start - pos);
+    }
+    if (range && to >= end) {
+      range.setEnd(node, end - pos);
+      return range;
+    }
+    pos = to;
+  }
+  return null;
+}
+
 /** Wrap [start, end) of `root`'s text in marks for quote `id`. */
 function wrap(root: HTMLElement, id: string, start: number, end: number) {
   let pos = 0;

@@ -142,8 +142,10 @@ function Details({
           ))}
         </dl>
         <p className="mt-5 text-[13px] leading-relaxed text-t-ink-2">
-          {t("Общественное достояние.")} {item.language === "en" ? t("Текст — Standard Ebooks (CC0).") : t("Текст — открытый корпус русской прозы.")}
-          {audio ? ` ${t("Озвучено синтезатором речи RHVoice.")}` : ""}
+          {item.ai
+            ? t("Оригинал — общественное достояние. Перевод сделан нейросетью для Boowie.")
+            : `${t("Общественное достояние.")} ${item.language === "en" ? t("Текст — Standard Ebooks (CC0).") : t("Текст — открытый корпус русской прозы.")}`}
+          {audio ? ` ${item.ai ? t("Голоса синтезированы нейросетью Qwen3-TTS.") : t("Озвучено синтезатором речи RHVoice.")}` : ""}
           {creditOf(item) ? ` ${t("Обложка: {credit}.", { credit: creditOf(item)! })}` : ""}
         </p>
       </div>

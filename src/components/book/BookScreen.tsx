@@ -21,6 +21,7 @@ import { claimRemotePositions, useRemoteJump } from "@/lib/library/cloud";
 import { getProgress, journaledPosition, markOpened, updateProgress } from "@/lib/library/repository";
 import { PAPERS, useReaderPrefs } from "@/lib/reader/prefs";
 import { companionPosition } from "@/lib/reader/sync";
+import { loadTiming, timedPosition } from "@/lib/reader/timing";
 import type { BookRecord } from "@/lib/storage/types";
 import { useTheme } from "@/lib/theme";
 import { t } from "@/lib/i18n";
@@ -53,7 +54,7 @@ export function BookScreen() {
   const textProgress = useProgress(textBook?.id);
   const [readerKey, setReaderKey] = useState(0);
   // A place to open the next reader at, before the database query has caught up with it.
-  const [forcedAt, setForcedAt] = useState<{ key: number; currentChapterIndex: number; scrollOffsetOrPage: number } | null>(null);
+  const [forcedAt, setForcedAt] = useState<{ key: number; currentChapterIndex: number; scrollOffsetOrPage: number; offset?: number } | null>(null);
 
   // Reader chrome follows the paper tint (dark paper → dark chrome); restore the app theme on exit.
   const paperDark = PAPERS[useReaderPrefs((s) => s.paper)].dark;
@@ -64,25 +65,34 @@ export function BookScreen() {
   }, [mode, paperDark]);
 
   const flushReader = useRef<() => Promise<void>>(null);
+  const voiceTime = useRef<() => number | null>(null);
   const setMode = useCallback(
     async (next: Mode) => {
       if (next === mode || !book) return;
+      const player = usePlayer.getState();
+      const speaking = !!audioBook && player.bookId === audioBook.id && player.isPlaying;
+      const pageTime = next === "listen" ? voiceTime.current?.() ?? null : null;
       if (next === "listen") await flushReader.current?.();
+      const timing = textBook?.format === "pdf" ? null : await loadTiming(audioBook);
       // WhisperSync-style hand-off: whichever edition was used last wins; position maps by chapter + fraction.
       if (textBook && audioBook && textChapters && audioChapters) {
-        const [tp, ap] = await Promise.all([getProgress(textBook.id), getProgress(audioBook.id)]);
+        const [tp, saved] = await Promise.all([getProgress(textBook.id), getProgress(audioBook.id)]);
+        // While it plays, the player is ahead of what it has saved.
+        const ap = speaking ? { ...saved, audioTimestamp: player.position, updatedAt: Date.now() } : saved;
         if (next === "listen" && tp.updatedAt >= ap.updatedAt && tp.updatedAt > 0) {
-          const { currentChapterIndex, audioTimestamp: time } = companionPosition(textChapters, audioChapters, tp, textBook.format, true);
-          const ch = audioChapters[currentChapterIndex];
+          const near = companionPosition(textChapters, audioChapters, tp, textBook.format, true);
+          const time = pageTime ?? (timing && timedPosition(timing, tp, textChapters, true)?.audioTimestamp) ?? near.audioTimestamp;
+          const ch = audioChapters.findLast((c) => (c.startTime ?? 0) <= time + 0.01) ?? audioChapters[near.currentChapterIndex];
           await openAudioBook(audioBook.id, { time, autoplay: false });
           toast(t("Синхронизировано: {where}", { where: `${ch?.title ?? ""} · ${formatClock(time - (ch?.startTime ?? 0))}` }), "success");
         } else if (next === "listen") {
           await openAudioBook(audioBook.id, { autoplay: false });
         } else if (next === "read" && ap.updatedAt > tp.updatedAt) {
-          const position = companionPosition(audioChapters, textChapters, ap, textBook.format, false);
+          const { offset, ...exact } = (timing && timedPosition(timing, ap, textChapters, false)) ?? {};
+          const position = { ...companionPosition(audioChapters, textChapters, ap, textBook.format, false), ...exact };
           const ti = position.currentChapterIndex;
           await updateProgress(textBook.id, { ...position, pdfOffset: undefined });
-          setForcedAt({ key: readerKey + 1, currentChapterIndex: ti, scrollOffsetOrPage: position.scrollOffsetOrPage });
+          setForcedAt({ key: readerKey + 1, currentChapterIndex: ti, scrollOffsetOrPage: position.scrollOffsetOrPage, offset });
           setReaderKey((k) => k + 1);
           toast(t("Синхронизировано: {where}", { where: textChapters[ti]?.title ?? "" }), "success");
         }
@@ -190,6 +200,9 @@ export function BookScreen() {
       <>
         <TextReader
           flushRef={flushReader}
+          voiceTimeRef={voiceTime}
+          audioBook={audioBook}
+          initialOffset={at && "offset" in at ? at.offset : undefined}
           key={`${textBook.id}-${readerKey}`}
           book={textBook}
           chapters={textChapters}

@@ -28,6 +28,8 @@ export interface BookRecord {
   totalChars?: number;
   /** Original uploaded/downloaded files (PDF document, audio tracks, EPUB/FB2 source). */
   sourceFileIds: string[];
+  /** Audiobook made for a text edition: the file saying what is heard when (lib/reader/timing.ts). */
+  timingFileId?: string;
   lastOpenedAt?: number;
   /**
    * The same book on every device of an account: `store:<id>`, `librarr:<entry id>`, `voice:<text book key>` or

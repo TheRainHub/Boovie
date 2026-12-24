@@ -1,0 +1,94 @@
+{
+  "N": { "who": "Ватсон", "voice": "watson" },
+  "W": { "who": "Ватсон", "voice": "watson" },
+  "H": { "who": "Холмс", "voice": "holmes" },
+  "M": { "who": "Мортимер", "voice": "mortimer" },
+  "G": { "who": "Сэр Генри", "voice": "henry" },
+  "U": { "who": "Уилсон", "voice": "clerk" },
+  "C": { "who": "Картрайт", "voice": "boy" },
+  "P": { "who": "Портье", "voice": "clerk" },
+  "O": { "who": "Коридорный", "voice": "clerk" },
+  "K": { "who": "Кучер", "voice": "cabman" },
+  "S": { "who": "Стэплтон", "voice": "stapleton" },
+  "L": { "who": "Мисс Стэплтон", "voice": "beryl" },
+  "B": { "who": "Бэрримор", "voice": "barrymore" },
+  "E": { "who": "Миссис Бэрримор", "voice": "eliza" },
+  "F": { "who": "Френкленд", "voice": "frankland" },
+  "Y": { "who": "Лора Лайонс", "voice": "laura" },
+  "T": { "who": "Лестрейд", "voice": "lestrade" },
+  "Q": { "who": "Перкинс", "voice": "cabman" },
+  "X": { "who": "Почтмейстер", "voice": "clerk" },
+  "J": { "who": "Мальчик", "voice": "boy" },
+  "voices": {
+    "watson": {
+      "hz": [95, 140],
+      "instruct": "Native Russian male audiobook narrator, about forty, warm chest baritone, calm, friendly and unhurried, clear literary diction, slight smile in the voice, no foreign accent.",
+      "text": "Я стоял у окна и смотрел, как туман медленно ползёт по нашей улице. Вечер обещал быть тихим, но я слишком хорошо знал своего друга, чтобы в это поверить."
+    },
+    "holmes": {
+      "hz": [105, 160],
+      "instruct": "Native Russian man, about forty five, low-pitched dry baritone, cool, incisive and slightly ironic, speaks quickly and precisely in an even controlled tone, crisp consonants, never raises his voice, no foreign accent.",
+      "text": "Вы смотрите, но не наблюдаете, а разница огромна. Взгляните на его ботинки. По ним видно, откуда он пришёл и зачем. Остальное, мой друг, элементарно."
+    },
+    "mortimer": {
+      "hz": [120, 180],
+      "instruct": "Native Russian man, about thirty five, adult male voice of medium-low pitch, soft and slightly nasal, a gentle absent-minded country doctor, polite and thoughtful, no foreign accent.",
+      "text": "Прошу простить меня за вторжение, господа. Видите ли, я человек увлекающийся, и когда речь заходит о науке, я совершенно забываю о времени."
+    },
+    "henry": {
+      "hz": [95, 155],
+      "instruct": "Native Russian man, about thirty five, low-pitched strong chest baritone, plain-spoken and confident, a little rough, calm even tone, no foreign accent.",
+      "text": "Нет уж, джентльмены, так дело не пойдёт. Я приехал издалека и не намерен прятаться. Покажите мне дорогу, и я пойду по ней до конца."
+    },
+    "stapleton": {
+      "hz": [120, 185],
+      "instruct": "Native Russian man, about thirty five, light precise adult male voice of medium pitch, quiet, polite, smooth and ingratiating, cold and watchful underneath, no foreign accent.",
+      "text": "Какая приятная встреча. Вы, вероятно, гуляете здесь впервые. Будьте осторожны: один неверный шаг, и болото уже никого не отпустит."
+    },
+    "barrymore": {
+      "hz": [65, 115],
+      "instruct": "Native Russian male actor, about fifty, deep low bass, slow, dignified and reserved butler, solemn and respectful, hiding something, no foreign accent.",
+      "text": "Ужин подан, сэр. Комнаты готовы, и камин затоплен. Если вам что-нибудь понадобится ночью, позвоните, и я сейчас же приду."
+    },
+    "beryl": {
+      "hz": [160, 235],
+      "instruct": "Native Russian actress, about twenty eight, low passionate velvet voice, tense, urgent and proud, speaks as if afraid to be overheard, no foreign accent.",
+      "text": "Уезжайте отсюда, прошу вас! Не спрашивайте меня почему. Просто поверьте мне и никогда больше не возвращайтесь на эти болота."
+    },
+    "eliza": {
+      "hz": [140, 210],
+      "instruct": "Native Russian actress, about forty five, heavy tired contralto, stern and plain, holding back tears, no foreign accent.",
+      "text": "Он мой младший брат, сэр. Мы баловали его с детства и во всём ему уступали. Что бы он ни сделал, для меня он всё тот же мальчик."
+    },
+    "laura": {
+      "hz": [180, 270],
+      "instruct": "Native Russian woman, about thirty, medium-pitched mezzo voice, educated, cool, reserved and guarded, quiet even tone, no foreign accent.",
+      "text": "Я не понимаю, по какому праву вы задаёте мне такие вопросы. Это моё личное дело, сэр, и я не обязана отвечать первому встречному."
+    },
+    "frankland": {
+      "hz": [120, 240],
+      "instruct": "Native Russian old man, about seventy, creaky dry aged male voice of medium-low pitch, grumbling, smug and talkative, no foreign accent.",
+      "text": "Я выиграл оба дела, сэр, да, оба. Пусть теперь знают, как спорить со мной. Я их всех проучу, вот увидите."
+    },
+    "lestrade": {
+      "hz": [85, 150],
+      "instruct": "Native Russian male actor, about forty five, low hoarse businesslike baritone of a police inspector, flat dry tone, sceptical, no foreign accent.",
+      "text": "Местечко не из весёлых, должен вам сказать. Ну что же, я готов. Револьвер при мне. Говорите, что надо делать."
+    },
+    "cabman": {
+      "hz": [80, 150],
+      "instruct": "Native Russian male actor, about fifty, low rough husky voice of a coachman, good-natured, folksy, grinning, no foreign accent.",
+      "text": "Отчего ж не рассказать хорошему человеку. Семь лет езжу, сударь, и ни одной жалобы. Сел он ко мне утром и говорит: гони, мол, вовсю."
+    },
+    "clerk": {
+      "hz": [95, 175],
+      "instruct": "Native Russian male actor, about sixty, mild polite dry voice of an old hotel clerk, obliging and tidy, no foreign accent.",
+      "text": "Прошу вас, сэр, проходите. Ваш друг уже наверху и ждёт вас. Мы всегда рады видеть вас у себя и сделаем всё возможное."
+    },
+    "boy": {
+      "hz": [220, 350],
+      "instruct": "Native Russian boy, about thirteen, clear ringing child's voice, quick, eager and bright, no foreign accent.",
+      "text": "Да, сэр! Я всё сделаю, как вы велели. Обегу все гостиницы до вечера и сразу пришлю вам телеграмму!"
+    }
+  }
+}
