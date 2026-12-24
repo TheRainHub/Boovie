@@ -198,6 +198,22 @@ button,
   background: rgb(214 160 60 / 0.3);
 }
 
+/* What was searched for: in the library's results, and in the text it was opened at (reader/TextReader.tsx). */
+.found-mark {
+  color: inherit;
+  background: rgb(240 196 80 / 0.5);
+  border-radius: 2px;
+}
+[data-theme="dark"] .found-mark {
+  background: rgb(214 160 60 / 0.34);
+}
+.book-content::highlight(found) {
+  background-color: rgb(240 196 80 / 0.55);
+}
+[data-paper="dark"] .book-content::highlight(found) {
+  background-color: rgb(214 160 60 / 0.45);
+}
+
 /* Big navigation words and screen titles. */
 @utility display {
   font-weight: 800;

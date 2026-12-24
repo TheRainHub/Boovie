@@ -5,7 +5,7 @@ Capacitor) that reads
 **EPUB, FB2 and PDF**, plays **MP3 / M4B / M4A audiobooks**, and ships with a built-in store of 82 public-domain
 books and audiobooks that work out of the box — fully offline once downloaded.
 
-Design: **every book in its own colour.** Navigation is three big words at the top («Слушаю/Читаю · Книги ·
+Design: **every book in its own colour.** Navigation is three big words at the top («Сейчас · Книги ·
 Магазин»), the home screen, player and store details are painted in the colour of the current cover (with the cover
 blurred behind), controls are pills, type is Golos Text. Light theme: warm paper with a terracotta accent; dark
 theme: a warm near-black with cream. Layouts adapt from phones (iPhone 14 Pro Max) to 8″ and 11″ tablets; in
@@ -13,7 +13,7 @@ landscape the player and the store details go two-column and the reader shows a 
 
 ## Features
 
-- **Слушаю / Читаю (home)** — the book you are on: a full player for audiobooks, the reading position and a
+- **Сейчас (home)** — the book you are on: a full player for audiobooks, the reading position and a
   «continue» button for texts, plus the other books you have started.
 - **Russian and English** — on the web each language is a site of its own, prerendered in it: Russian at the root,
   English under `/en/` (`npm run build` builds both; `scripts/build-site.mjs`). A small script in each page's head
@@ -31,11 +31,20 @@ landscape the player and the store details go two-column and the reader shows a 
   Screen) and for other Android browsers; the card can be put away for a month, and the guide is in Settings →
   «Установка на телефон». Not shown on a computer, once installed, or in the apps (`src/lib/install.ts`,
   `src/components/shell/InstallGuide.tsx`).
-- **Книги (library)** — filters Все / Читаю / Слушаю / Файлы, a «continue» card in the book's colour, a cover grid
-  with progress, «Добавить»: files (PDF/FB2/EPUB/MP3/M4B/ZIP, any mix) or a whole folder (one audiobook per
+- **Книги (library)** — every book once: a text and its audiobook are one entry with one place
+  (`src/lib/library/works.ts`). On top the book you are on, in its own colour, with its progress by chapters. Filters
+  Начатые / Новые / Прочитано and Аудио (they combine), order (недавние, добавленные, по названию, по автору), covers
+  or a bookshelf of spines. A tap opens the book's sheet: «Читать», «Слушать» (the place comes along from the other
+  edition), voicing, the files with their sizes — each can be deleted alone — «Отметить прочитанной», «Название и
+  обложка» (title, author, narrator, covers and chapter names; statistics follow the book).
+- **Search in the library** — by title and author, and inside the texts of the books on the device
+  (`src/lib/library/textSearch.ts`); case, «ё» and punctuation don't matter. A line of text opens the reader at that
+  phrase, marked; the place you were at stays until you turn a page, and «Вернуться» brings it back. What isn't on the
+  shelf is offered from the store.
+- **Adding books** — «+»: files (PDF/FB2/EPUB/MP3/M4B/ZIP, any mix) or a whole folder (one audiobook per
   folder, one file per chapter, CD/Disc subfolders merged, cover from the folder or found by name). An audiobook
   series tagged as one album («Ведьмак») takes each book's name from the file, folder or title tag when that name
-  says more; «…» → «Название и главы» renames the book, author, narrator and chapters (statistics follow the book).
+  says more.
 - **Real parsers** (`src/lib/parsers/`), no mocks:
   - FB2 — `DOMParser` + `TextDecoder` (UTF-8, windows-1251, koi8-r, mislabelled files), `.fb2.zip`, base64 cover,
     annotation, nested `<section>` → chapters with part groups, footnotes body.
@@ -257,7 +266,7 @@ under `dict/<version>/`; a new build takes a new version (and `VERSION` in `src/
 ## Layout
 
 ```
-src/app/                 routes: / (Слушаю/Читаю), /library, /store, /book?id=…&mode=read|listen, /profile, /settings
+src/app/                 routes: / (Сейчас), /library, /store, /book?id=…&mode=read|listen, /profile, /settings
 src/components/profile   ProfileView, ActivityChart, YearMap, Achievements, Badge, AuthSheet, Avatar
 src/lib/stats            activity tracking (daily rows), reading-time hook, profile summary, year map, achievements, Итоги года
 src/lib/account          device identity, Supabase session and statistics sync

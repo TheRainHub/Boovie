@@ -90,6 +90,7 @@ export function Sheet({
             onClick={onClose}
           />
           <motion.div
+            data-sheet-panel
             drag="y"
             dragControls={drag}
             dragListener={false}

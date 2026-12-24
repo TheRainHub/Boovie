@@ -91,8 +91,8 @@ for (const [locale, want] of [['en-US', 'en'], ['de-DE', 'en'], ['ru-RU', 'ru'],
   await v.page.getByRole('dialog').getByRole('button', { name: 'Скачать в библиотеку' }).click();
   await v.page.getByRole('dialog').getByRole('button', { name: 'Читать', exact: true }).waitFor({ timeout: 60000 });
   await v.page.goto(BASE + '/en/library/');
-  await v.page.locator('[data-format]').first().waitFor({ timeout: 10000 }).catch(() => undefined);
-  const shelf = await v.page.locator('[data-format]').count();
+  await v.page.locator('main [data-work]').first().waitFor({ timeout: 10000 }).catch(() => undefined);
+  const shelf = await v.page.locator('main [data-work]').count();
   check(shelf >= 1 && (await v.page.evaluate(() => document.documentElement.lang)) === 'en', `the English library shows the book taken on the Russian site (${shelf})`);
   await v.ctx.close();
 }

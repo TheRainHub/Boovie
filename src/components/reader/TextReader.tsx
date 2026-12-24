@@ -10,7 +10,7 @@ import { playPageFlip, rustleSpeed, rustleStart, rustleStop } from "@/lib/audio/
 import { useCoverTone } from "@/lib/covers/tone";
 import { constrain, curlFrame, type Pt } from "@/lib/reader/curl";
 import { FONT_STACKS, PAPERS, useReaderPrefs } from "@/lib/reader/prefs";
-import { paintQuotes, rangeOffsets } from "@/lib/reader/quotes";
+import { paintQuotes, rangeOffsets, textRange } from "@/lib/reader/quotes";
 import { recordFinish, recordPage } from "@/lib/stats/activity";
 import { useReadingTime } from "@/lib/stats/useReadingTime";
 import { getFileUrl } from "@/lib/storage/blobStore";
@@ -48,13 +48,15 @@ const FOOT = 40; // running footer height
  * (chapter index + fraction of the chapter) on every page turn.
  */
 export function TextReader({
-  book, chapters, initialChapter, initialFraction, toggle, flushRef,
+  book, chapters, initialChapter, initialFraction, found, toggle, flushRef,
 }: {
   flushRef?: Ref<() => Promise<void>>;
   book: BookRecord;
   chapters: ChapterMeta[];
   initialChapter: number;
   initialFraction: number;
+  /** Open at this passage of the initial chapter (the library's search), marked; the saved place stays until a page is turned. */
+  found?: { start: number; end: number };
   toggle?: ReactNode;
 }) {
   const prefs = useReaderPrefs();
@@ -81,6 +83,11 @@ export function TextReader({
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const fractionRef = useRef(initialFraction);
+  // The character the page is held at (opened at an exact place); null: the fraction.
+  const offsetRef = useRef<number | null>(found?.start ?? null);
+  // Only looking at a found passage: nothing is saved yet. Where the scroll stood then.
+  const peeking = useRef(!!found);
+  const peekTop = useRef(0);
   const anchorRef = useRef<string | null>(null);
   const pointer = useRef<{ x: number; y: number; t: number; swiped: boolean } | null>(null);
 
@@ -139,6 +146,19 @@ export function TextReader({
     return () => ro.disconnect();
   }, []);
 
+  /** Where a character of the chapter is on the screen, relative to the text's own box. */
+  const charBox = useCallback((at: number): DOMRect | null => {
+    const el = content.current;
+    const rect = el && textRange(el, at, Math.min(at + 8, el.textContent?.length ?? 0))?.getClientRects()[0];
+    if (!el || !rect) return null;
+    const box = el.getBoundingClientRect();
+    return new DOMRect(rect.left - box.left, rect.top - box.top, rect.width, rect.height);
+  }, []);
+  const pageOfChar = useCallback((at: number): number | null => {
+    const box = charBox(at);
+    return box ? Math.max(0, Math.floor((box.left + 1) / stride)) : null;
+  }, [charBox, stride]);
+
   const measure = useCallback(() => {
     const el = content.current;
     if (!el || !size.w) return;
@@ -150,7 +170,7 @@ export function TextReader({
         const a = el.querySelector(`[data-id="${CSS.escape(anchorRef.current)}"]`) as HTMLElement | null;
         if (a) target = Math.floor(a.offsetLeft / stride);
         anchorRef.current = null;
-      }
+      } else if (offsetRef.current !== null) target = pageOfChar(offsetRef.current) ?? target;
       setPage(Math.max(0, Math.min(total - 1, target)));
     } else {
       const sc = viewport.current!;
@@ -159,10 +179,14 @@ export function TextReader({
         const a = el.querySelector(`[data-id="${CSS.escape(anchorRef.current)}"]`) as HTMLElement | null;
         if (a) sc.scrollTop = a.offsetTop;
         anchorRef.current = null;
-      } else sc.scrollTop = fractionRef.current * max;
+      } else {
+        const box = offsetRef.current !== null ? charBox(offsetRef.current) : null;
+        sc.scrollTop = box ? Math.max(0, box.top - 24) : fractionRef.current * max;
+      }
+      peekTop.current = sc.scrollTop;
       setScrollFrac(max > 0 ? sc.scrollTop / max : 0);
     }
-  }, [gutter, paged, size.w, stride]);
+  }, [charBox, gutter, pageOfChar, paged, size.w, stride]);
 
   // Re-paginate when content, typography or viewport change; resolve stored images.
   useLayoutEffect(() => {
@@ -191,6 +215,7 @@ export function TextReader({
   useEffect(() => {
     if (html === null) return;
     fractionRef.current = paged ? (pages > 1 ? page / (pages - 1) : 0) : scrollFrac;
+    if (peeking.current) return;
     const timer = setTimeout(() => {
       const pct = textPercentage(chapters, chapterIndex, fractionRef.current);
       void updateProgress(book.id, { currentChapterIndex: chapterIndex, scrollOffsetOrPage: fractionRef.current, percentage: pct });
@@ -208,7 +233,7 @@ export function TextReader({
   useImperativeHandle(flushRef, () => () => saveNow.current(), []);
   useEffect(() => {
     saveNow.current = async () => {
-      if (html === null) return;
+      if (html === null || peeking.current) return;
       const pos = { currentChapterIndex: chapterIndex, scrollOffsetOrPage: fractionRef.current, percentage: textPercentage(chapters, chapterIndex, fractionRef.current) };
       journalPosition(book.id, pos);
       await updateProgress(book.id, pos);
@@ -226,12 +251,17 @@ export function TextReader({
   }, []);
 
   // ── Navigation ────────────────────────────────────────────────────────────────────
+  const letGo = useCallback(() => {
+    offsetRef.current = null;
+    peeking.current = false;
+  }, []);
   const goChapter = useCallback((index: number, frac = 0, anchor?: string) => {
     if (index < 0 || index >= chapters.length) return;
+    letGo();
     if (index > chapterIndex) void markChaptersComplete(book.id, [chapterIndex]);
     setHtml(null);
     void loadChapter(index, frac, anchor);
-  }, [book.id, chapterIndex, chapters.length, loadChapter]);
+  }, [book.id, chapterIndex, chapters.length, letGo, loadChapter]);
 
   /** The next page at once (or the next chapter, or the end of the book). */
   const advance = useCallback((keepHud = false) => {
@@ -342,6 +372,7 @@ export function TextReader({
 
   /** A tap, a key or a swipe: the page goes over by itself. */
   const turnPage = (dir: 1 | -1) => {
+    letGo();
     if (curl.current) {
       // One turn at a time: the next one follows this one.
       queued.current = dir;
@@ -396,6 +427,7 @@ export function TextReader({
         return;
       }
       d.on = true;
+      letGo();
       setHud(false);
       if (pointer.current) pointer.current.swiped = true;
       try {
@@ -574,6 +606,16 @@ export function TextReader({
     if (underContent.current) paintQuotes(underContent.current, JSON.parse(spotsKey));
     if (quoteTarget.current && showQuote(quoteTarget.current)) quoteTarget.current = null;
   }, [html, paged, curlOn, spotsKey, showQuote]);
+  // The found passage, marked without touching the text (CSS Custom Highlight API; older engines go without).
+  // After the quotes above, which split the text's nodes.
+  const foundStart = found && chapterIndex === initialChapter ? found.start : undefined;
+  const foundEnd = found?.end;
+  useLayoutEffect(() => {
+    if (typeof Highlight === "undefined" || !CSS.highlights || html === null || !content.current || foundStart === undefined || foundEnd === undefined) return;
+    const range = textRange(content.current, foundStart, foundEnd);
+    if (range) CSS.highlights.set("found", new Highlight(range));
+    return () => void CSS.highlights.delete("found");
+  }, [foundEnd, foundStart, html, paged, spotsKey]);
   // Sharing a passage as a picture: the repost sheet, made on the device and kept nowhere.
   const tone = useCoverTone(book.coverFileId, book.coverUrl);
   const coverSrc = useFileUrl(book.coverFileId, book.coverUrl);
@@ -620,6 +662,7 @@ export function TextReader({
 
   const openBookmark = (b: BookmarkRecord) => {
     setTocOpen(false);
+    letGo();
     if (b.quote) {
       if (b.chapterIndex === chapterIndex && showQuote(b.id)) return;
       quoteTarget.current = b.id;
@@ -668,6 +711,8 @@ export function TextReader({
         onScroll={!paged ? (e) => {
           const sc = e.currentTarget;
           const max = sc.scrollHeight - sc.clientHeight;
+          // Reading on from a found passage: from here on it is the reader's place.
+          if (peeking.current && Math.abs(sc.scrollTop - peekTop.current) > sc.clientHeight * 0.6) letGo();
           setScrollFrac(max > 0 ? sc.scrollTop / max : 0);
           // A jump of more than two screens is the reader restoring a position, not reading.
           if (readMark.current < 0 || sc.scrollTop - readMark.current > sc.clientHeight * 2) readMark.current = sc.scrollTop;
@@ -775,9 +820,10 @@ export function TextReader({
               </IconButton>
             </div>
             {paged ? (
-              pages > 1 && <Slider label={t("Страница главы")} min={0} max={pages - 1} step={1} value={page} onChange={(v) => setPage(Math.round(v))} />
+              pages > 1 && <Slider label={t("Страница главы")} min={0} max={pages - 1} step={1} value={page} onChange={(v) => { letGo(); setPage(Math.round(v)); }} />
             ) : (
               <Slider label={t("Позиция в главе")} value={scrollFrac} onChange={(v) => {
+                letGo();
                 const sc = viewport.current;
                 if (sc) sc.scrollTop = v * (sc.scrollHeight - sc.clientHeight);
               }} />

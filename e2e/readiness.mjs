@@ -70,9 +70,11 @@ try {
   assert.equal((await records()).length, 1);
   assert.deepEqual(lookups, []);
   await page.setViewportSize({ width: 320, height: 740 });
-  await tab('Файлы').click();
-  await pause(500);
-  assert(await tab('Файлы').evaluate(el => {
+  await button('Новые').click();
+  await pause(700);
+  const chosen = page.locator('[aria-pressed="true"]');
+  assert.equal(await chosen.innerText(), 'Новые');
+  assert(await chosen.evaluate(el => {
     const rect = el.getBoundingClientRect();
     const row = el.parentElement.getBoundingClientRect();
     return rect.left >= row.left - 1 && rect.right <= row.right + 1;

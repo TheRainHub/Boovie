@@ -9,21 +9,17 @@ import { cn } from "@/components/ui/primitives";
 import { useLibrarr } from "@/lib/integrations/librarr";
 import { useIdentity } from "@/lib/account/identity";
 import { t } from "@/lib/i18n";
-import { useActivity } from "@/lib/library/current";
 
 /**
- * Navigation as three big words at the top of the screen — «Слушаю · Книги · Магазин» — instead of a tab bar,
- * with the profile as an avatar at the end. The first word follows what you are doing (Слушаю / Читаю) and
- * leads to the home screen.
+ * Navigation as three big words at the top of the screen — «Сейчас · Книги · Магазин» — instead of a tab bar,
+ * with the profile as an avatar at the end. The first word leads to the book you are on.
  */
 export function TopNav({ className, toned }: { className?: string; toned?: boolean }) {
   const pathname = usePathname() ?? "/";
-  const activity = useActivity();
-  const label = { home: t("Главная"), listening: t("Слушаю"), reading: t("Читаю") }[activity];
   const user = useIdentity((s) => s.user);
   const hasServer = useLibrarr((s) => !!s.url);
   const items = [
-    { href: "/", label, active: pathname === "/" },
+    { href: "/", label: t("Сейчас"), active: pathname === "/" },
     { href: "/library/", label: t("Книги"), active: pathname.startsWith("/library") },
     ...(!PLAY_BUILD || hasServer ? [{ href: "/store/", label: PLAY_BUILD ? "Librarr" : t("Магазин"), active: pathname.startsWith("/store") }] : []),
   ];
@@ -32,7 +28,7 @@ export function TopNav({ className, toned }: { className?: string; toned?: boole
     <div className={cn("mx-auto flex w-full max-w-[1280px] items-center gap-2 px-3 min-[420px]:gap-3 min-[420px]:px-5 sm:px-8", className)}>
       {/*
         No scroll box here: it cut off the words' descenders («g»). The words shrink to fit narrow phones instead (the
-        longest row, «Главная Книги Магазин», fits a 320-pixel screen; clipped sideways only as a last resort), and
+        row, «Сейчас Книги Магазин», fits a 320-pixel screen; clipped sideways only as a last resort), and
         the inactive ones are a paler colour rather than a transparent layer.
       */}
       <nav

@@ -15,8 +15,10 @@ import { storeItem } from "@/data/catalog";
 import { openAudioBook, usePlayer } from "@/lib/audio/player";
 import { useToned } from "@/lib/covers/tone";
 import { formatClock } from "@/lib/format";
+import { useFoundSpot } from "@/lib/library/handoff";
 import { useBook, useChapterList, useProgress, type ChapterMeta } from "@/lib/library/hooks";
 import { downloadStoreItem, useImports } from "@/lib/library/importer";
+import { chapterName } from "@/lib/library/place";
 import { claimRemotePositions, useRemoteJump } from "@/lib/library/cloud";
 import { getProgress, journaledPosition, markOpened, updateProgress } from "@/lib/library/repository";
 import { PAPERS, useReaderPrefs } from "@/lib/reader/prefs";
@@ -118,6 +120,18 @@ export function BookScreen() {
     setReaderKey((k) => k + 1);
   }, [jump, readerKey, textBook]);
 
+  // A passage found by the library's search: the reader opens at it, and the place it was at is offered.
+  const spot = useFoundSpot((s) => s.spot);
+  const found = spot && spot.bookId === textBook?.id && !forcedAt ? spot : null;
+  const goBack = async () => {
+    if (!textBook || !found?.back) return;
+    const { currentChapterIndex, scrollOffsetOrPage } = found.back;
+    await updateProgress(textBook.id, { ...found.back, pdfOffset: undefined });
+    setForcedAt({ key: readerKey + 1, currentChapterIndex, scrollOffsetOrPage });
+    setReaderKey((k) => k + 1);
+    useFoundSpot.setState({ spot: null });
+  };
+
   // Make sure the player holds this audiobook when landing directly in listen mode. If it already does, landing
   // here still opens it: it becomes the book opened last (after an e-book, say), and the mini player is its own.
   const loadedFor = useRef<string | null>(null);
@@ -177,6 +191,14 @@ export function BookScreen() {
         onGo={() => void goToRemote()}
         onClose={() => useRemoteJump.setState({ bookId: null, progress: null })}
       />
+    ) : found?.back ? (
+      <RemoteJump
+        title={t("Вы остановились здесь")}
+        action={t("Вернуться")}
+        where={[chapterName(textChapters[found.back.currentChapterIndex]?.title, found.back.currentChapterIndex), `${Math.round(found.back.percentage)}%`].filter(Boolean).join(" · ")}
+        onGo={() => void goBack()}
+        onClose={() => useFoundSpot.setState({ spot: { ...found, back: undefined } })}
+      />
     ) : null;
     if (textBook.format === "pdf") {
       return (
@@ -193,7 +215,8 @@ export function BookScreen() {
           key={`${textBook.id}-${readerKey}`}
           book={textBook}
           chapters={textChapters}
-          initialChapter={at?.currentChapterIndex ?? 0}
+          found={found ?? undefined}
+          initialChapter={found?.chapterIndex ?? at?.currentChapterIndex ?? 0}
           initialFraction={at?.scrollOffsetOrPage ?? 0}
           toggle={toggle}
         />
@@ -314,16 +337,16 @@ function Center({ children }: { children: React.ReactNode }) {
 
 export type { ChapterMeta };
 
-/** «You were further on another device»: go there, or stay. */
-function RemoteJump({ where, onGo, onClose }: { where: string; onGo: () => void; onClose: () => void }) {
+/** «You were further on another device», «you stopped here»: go there, or stay. */
+function RemoteJump({ title, action, where, onGo, onClose }: { title?: string; action?: string; where: string; onGo: () => void; onClose: () => void }) {
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--sab)+84px)] z-[70] flex justify-center px-4" role="status">
       <div className="pointer-events-auto flex max-w-[520px] items-center gap-3 rounded-full bg-ink py-2 pl-5 pr-2 text-bg shadow-[0_12px_32px_-12px_rgb(0_0_0/0.5)]">
         <div className="min-w-0 text-[14px] leading-tight">
-          <div className="font-semibold">{t("Место с другого устройства")}</div>
+          <div className="font-semibold">{title ?? t("Место с другого устройства")}</div>
           <div className="truncate opacity-75">{where}</div>
         </div>
-        <button type="button" onClick={onGo} className="h-9 shrink-0 rounded-full bg-bg px-4 text-[14px] font-semibold text-ink active:opacity-80">{t("Перейти")}</button>
+        <button type="button" onClick={onGo} className="h-9 shrink-0 rounded-full bg-bg px-4 text-[14px] font-semibold text-ink active:opacity-80">{action ?? t("Перейти")}</button>
         <button type="button" onClick={onClose} aria-label={t("Остаться здесь")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full active:bg-bg/10">
           <X size={18} />
         </button>
