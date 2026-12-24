@@ -1,5 +1,8 @@
 /** English for the interface, keyed by the Russian source text (see `./index.ts`). Plurals: "one|other". */
 export const EN: Record<string, string> = {
+  "Слушать с этой страницы": "Listen from this page",
+  "Слушать отсюда": "Listen from here",
+  "К голосу": "To the voice",
   "PDF пуст. Выберите другой файл.": "This PDF is empty. Choose another file.",
   "PDF защищён паролем. Выберите копию без пароля.": "This PDF is password protected. Choose an unlocked copy.",
   "Не удалось открыть PDF. Проверьте файл или скачайте его заново.": "Could not open this PDF. Check the file or download it again.",
@@ -313,6 +316,8 @@ export const EN: Record<string, string> = {
   "Текст — Standard Ebooks (CC0).": "Text: Standard Ebooks (CC0).",
   "Текст — открытый корпус русской прозы.": "Text: an open corpus of Russian prose.",
   "Озвучено синтезатором речи RHVoice.": "Narrated by the RHVoice speech synthesizer.",
+  "Оригинал — общественное достояние. Перевод сделан нейросетью для Boowie.": "The original is in the public domain. Translated for Boowie by a neural network.",
+  "Голоса синтезированы нейросетью Qwen3-TTS.": "The voices are synthesized by the Qwen3-TTS neural network.",
   "Обложка: {credit}.": "Cover: {credit}.",
   "Скачать в библиотеку": "Download to library",
   "Сохранено на устройстве — доступно без интернета": "Saved on this device — available offline",

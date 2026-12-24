@@ -291,6 +291,77 @@ await closed();
 check(!errors.length, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
 await ctx.close();
 
+// ── An audiobook timed to its text: the place comes along by the phrase, not by the share of the chapter ──
+{
+  const q = await makePage();
+  await q.page.goto(BASE + '/library/');
+  await q.page.getByText('Книг пока нет').waitFor();
+  const said = Array.from({ length: 30 }, (_, i) => `Фраза ${i} кончилась тем, что шёл дождь, и в городе говорили о погоде и о том, что лето прошло. `);
+  const html = said.map((x) => `<p>${x}</p>`).join('');
+  const starts = said.map((_, i) => said.slice(0, i).join('').length);
+  // In the second chapter the first twenty phrases are said in as many seconds, the last ten in 280.
+  const rows = (c) => said.map((x, i) => { const at = (k) => c * 300 + (k < 20 ? k : 20 + (k - 20) * 28); return [starts[i], x.length, at(i), at(i + 1), 0]; });
+  const pair = (textAt, audioAt) => [
+    { id: 'timed', title: 'Точная книга', author: 'Автор', format: 'fb2', companionId: 'timed-a', addedAt: T, lastOpenedAt: T, chapters: ['I', 'II'].map((title) => ({ title, contentOrBlobRef: html, charCount: said.join('').length })), progress: textAt },
+    { id: 'timed-a', title: 'Точная книга', author: 'Автор', format: 'audio', companionId: 'timed', timingFileId: 'timing', addedAt: T, duration: 600, chapters: tracks(['I', 'II']), progress: audioAt },
+  ];
+  await fill(q.page, pair({ updatedAt: T - day }, { currentChapterIndex: 1, audioTimestamp: 350, percentage: 58, updatedAt: T }));
+  await q.page.evaluate(async (json) => {
+    const db = await new Promise((r) => { const o = indexedDB.open('titan-library'); o.onsuccess = () => r(o.result); });
+    const tx = db.transaction('files', 'readwrite');
+    tx.objectStore('files').put({ id: 'timing', bookId: 'timed-a', name: 'timing.json', mime: 'application/json', size: json.length, role: 'asset', createdAt: Date.now(), storage: 'idb', blob: new Blob([json], { type: 'application/json' }) });
+    await new Promise((r) => { tx.oncomplete = r; });
+    db.close();
+  }, JSON.stringify({ v: 1, who: ['Чтец'], chapters: [rows(0), rows(1)] }));
+  await q.page.reload();
+  const top = q.page.locator('[data-now]');
+  await top.getByRole('button', { name: 'Читать' }).click();
+  await q.page.locator('.book-content').first().waitFor();
+  await q.page.waitForTimeout(1200);
+  /** Is the start of phrase `i` on the open page? */
+  const onPage = (i) => q.page.evaluate((n) => {
+    const e = document.querySelector('.book-content').querySelectorAll('p')[n].getClientRects();
+    return [...e].some((r) => r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight);
+  }, i);
+  check(await onPage(21), 'the text opens at the phrase that was heard');
+  await q.page.getByRole('button', { name: 'Слушать с этой страницы' }).waitFor();
+  if (shots) await q.page.screenshot({ path: `${shots}/16-timed.png` });
+
+  // And the other way round.
+  await q.page.goto(BASE + '/manifest.webmanifest');
+  await fill(q.page, pair({ currentChapterIndex: 1, scrollOffsetOrPage: starts[25] / said.join('').length, percentage: 90, updatedAt: Date.now() + 500 }, { currentChapterIndex: 0, audioTimestamp: 10, percentage: 2, updatedAt: T }));
+  await q.page.evaluate(() => localStorage.removeItem('boowie-reading-journal'));
+  await q.page.goto(BASE + '/library/');
+  await top.getByRole('button', { name: 'Слушать' }).click();
+  await q.page.waitForURL(/mode=listen/);
+  await q.page.waitForTimeout(900);
+  const heardAt = () => q.page.evaluate(async () => {
+    const db = await new Promise((r) => { const o = indexedDB.open('titan-library'); o.onsuccess = () => r(o.result); });
+    const v = await new Promise((r) => { const o = db.transaction('progress').objectStore('progress').get('timed-a'); o.onsuccess = () => r(o.result); });
+    db.close();
+    return v.audioTimestamp;
+  });
+  let heard = await heardAt();
+  check(Math.abs(heard - 460) < 8, `and the audiobook starts at the phrase that was read (${Math.round(heard)} s)`);
+
+  // A phrase found by the search: both offers fit on the screen, and only looking doesn't move the audiobook.
+  await q.page.goto(BASE + '/library/');
+  await q.page.getByLabel('Поиск по книгам и тексту').fill('фраза 5 кончилась');
+  await q.page.locator('[data-found-text]').first().click();
+  await q.page.getByRole('button', { name: 'Вернуться' }).waitFor();
+  const voice = await q.page.getByRole('button', { name: 'Слушать с этой страницы' }).boundingBox();
+  const back = await q.page.getByRole('status').filter({ hasText: 'Вернуться' }).locator('> div').boundingBox();
+  if (shots) await q.page.screenshot({ path: `${shots}/17-timed-found.png` });
+  check(back.y + back.height <= voice.y, `«Вернуться» doesn't cover the voice's button (${Math.round(back.y + back.height)} ≤ ${Math.round(voice.y)})`);
+  await q.page.getByRole('tab', { name: 'Слушать' }).click();
+  await q.page.waitForURL(/mode=listen/);
+  await q.page.waitForTimeout(900);
+  heard = await heardAt();
+  check(Math.abs(heard - 460) < 8, `the audiobook goes on from the saved place, not the found one (${Math.round(heard)} s)`);
+  check(!q.errors.length, `no page errors${q.errors.length ? ': ' + q.errors.join(' | ') : ''}`);
+  await q.ctx.close();
+}
+
 // ── Light theme, and less movement when the system asks for it ──
 {
   const q = await makePage({ reducedMotion: 'reduce', colorScheme: 'light' });

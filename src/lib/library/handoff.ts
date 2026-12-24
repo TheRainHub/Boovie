@@ -3,14 +3,19 @@
 import { create } from "zustand";
 import { openAudioBook, persistNow, unloadIfCurrent, usePlayer } from "../audio/player";
 import { companionPosition } from "../reader/sync";
+import { loadTiming, timedPosition } from "../reader/timing";
 import { getDB } from "../storage/db";
 import type { BookRecord, ProgressRecord } from "../storage/types";
 import { getChapters, getProgress, textPercentage, updateProgress } from "./repository";
 import type { Work } from "./works";
 
+/** The character a text was brought to by its audiobook: the saved fraction alone may be a page off. */
+export const useCarried = create<{ carried: { bookId: string; chapterIndex: number; fraction: number; offset: number } | null }>(() => ({ carried: null }));
+
 /**
  * Opening a book from the library in the edition that was asked for. The book screen maps the place between the
- * editions when its «Читать / Слушать» switch is used; opened straight in one of them, the place comes along here.
+ * editions when its «Читать / Слушать» switch is used; opened straight in one of them, the place comes along here:
+ * to the very phrase when the audiobook was timed to this text, by chapter and fraction otherwise.
  */
 async function carryPlace(work: Work, to: "read" | "listen") {
   const { text, audio } = work;
@@ -21,8 +26,12 @@ async function carryPlace(work: Work, to: "read" | "listen") {
   if (source.updatedAt <= target.updatedAt) return undefined;
   const [from, dest] = await Promise.all([getChapters(source.bookId), getChapters(target.bookId)]);
   if (!from.length || !dest.length) return undefined;
-  const place = companionPosition(from, dest, source, text.format, to === "listen");
+  const toAudio = to === "listen";
+  const timing = text.format === "pdf" ? null : await loadTiming(audio);
+  const { offset, ...exact } = (timing && timedPosition(timing, source, toAudio ? from : dest, toAudio)) ?? {};
+  const place = { ...companionPosition(from, dest, source, text.format, toAudio), ...exact };
   await updateProgress(target.bookId, { ...place, pdfOffset: undefined }, { touch: false });
+  useCarried.setState({ carried: offset === undefined ? null : { bookId: target.bookId, chapterIndex: place.currentChapterIndex, fraction: place.scrollOffsetOrPage, offset } });
   return place;
 }
 

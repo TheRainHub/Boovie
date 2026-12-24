@@ -240,6 +240,8 @@ export async function downloadStoreItem(item: StoreItem): Promise<string> {
     // The catalog cover is canonical for store editions (PDF first pages are often plain title pages).
     const cover = await fetch(item.coverUrl).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
     if (cover && cover.size > 0) parsed.cover = cover;
+    // Without the timing the book still opens; the text and the audio are then matched by chapter.
+    const timing = item.timing ? await fetch(item.timing.url).then((r) => (r.ok ? r.blob() : undefined)).catch(() => undefined) : undefined;
     upsert({ id, progress: 0.96, stage: t("Сохранение") });
     const bookId = await saveParsedBook(parsed, {
       isStoreBook: true,
@@ -250,6 +252,7 @@ export async function downloadStoreItem(item: StoreItem): Promise<string> {
       annotation: synopsisOf(item),
       narrator: narratorOf(item),
       language: item.language,
+      timing,
     });
     if (item.companion) {
       const companion = await db.books.where("storeId").equals(item.companion).first();

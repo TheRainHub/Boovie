@@ -12,6 +12,7 @@ is exercised by real files.
 | [JoannaBy/RussianNovels](https://github.com/JoannaBy/RussianNovels) corpus | texts in the public domain | Pushkin, Gogol, Chekhov, Tolstoy, Dostoevsky, Turgenev, Bulgakov, Gorky, Sologub |
 | [Standard Ebooks](https://standardebooks.org) source repositories | CC0 1.0 | Wells, Abbott, Franklin, Marcus Aurelius (tr. Long), Morris, Veblen, Austen, Shelley, Stoker, Wilde, Carroll, Conan Doyle, Stevenson, Fitzgerald, London, Verne (tr. Towle), Washington, Thoreau, Darwin, Dickens, Charlotte and Emily Brontë, Melville, Twain, Baum, Kipling, Grahame, Burnett, Jerome, Joyce, Woolf, Buchan, Collins, Chesterton, Poe, O. Henry |
 | [RHVoice](https://github.com/RHVoice/RHVoice) speech synthesizer (voices Aleksandr, Irina, Mikhail, Yuriy) | LGPL engine, voices under their own licenses | audiobook narration |
+| [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (voices designed from written descriptions, nobody's voice is copied) | Apache-2.0 | «Собака Баскервилей», a voice per character |
 | Cover paintings from [Standard Ebooks](https://standardebooks.org) source repositories (`images/cover.jpg`) | paintings in the public domain, crops CC0 | every store cover; each item's `cover.credit` names the painting |
 | [Golos Text](https://fonts.google.com/specimen/Golos+Text) | SIL OFL 1.1 | cover titles |
 
@@ -51,3 +52,19 @@ node scripts/content/render_pdfs.mjs "$SRC/works.json" scripts/content/catalog.s
 python3 -I scripts/content/build_audio.py "$SRC/works.json" scripts/content/catalog.source.json public "$SRC/audio"
 python3 -I scripts/content/generate_catalog.py "$SRC/works.json" scripts/content/catalog.source.json public src/data/catalog.generated.json
 ```
+
+## «Собака Баскервилей»: a translation and a cast of voices
+
+`hound/` holds a Russian translation of «The Hound of the Baskervilles» (1902, public domain) made by an AI (Claude)
+for Boowie from the English original, because the well-known Russian translations are still under copyright. Each
+phrase is marked with its speaker (`{H}` Holmes, `{N}` Watson narrating …; `cast.json` describes the voices).
+
+```bash
+python scripts/content/hound/voice.py design "$SRC/hound"          # a reference voice per character (processor, 7 GB of memory)
+python scripts/content/hound/voice.py speak  "$SRC/hound" 01 02    # narrate (6 GB graphics card); goes on where it stopped
+python scripts/content/hound/voice.py build  "$SRC/hound" 01 02    # NN.wav and NN.cues.json
+npx tsx scripts/content/hound/publish.ts "$SRC/hound" /path/to/ffmpeg 01 02
+```
+
+`publish.ts` writes the FB2, the MP3s, the timing file that lets the reader mark the phrase being read, and both
+entries of `catalog.generated.json`. Run it again after `generate_catalog.py`, which knows nothing of them.
