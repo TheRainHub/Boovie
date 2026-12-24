@@ -131,9 +131,15 @@ try {
       await tab('Слушать').click();
       await button('Скачать аудиоверсию').click();
       await tab('Читать').waitFor({ timeout: 60000 });
-      await page.waitForFunction(() => !document.body.innerText.includes('Скачать аудиоверсию') && !!document.querySelector('[aria-selected="true"]'), null, { timeout: 60000 });
+      // The button turns into a progress label while the file downloads, so wait for the saved edition itself.
+      let audio;
+      for (const until = Date.now() + 60000; !audio && Date.now() < until; await pause(250)) {
+        audio = (await records()).find(r => r.storeId === id + '-audio');
+      }
+      await button('Скачать аудиоверсию').waitFor({ state: 'hidden' });
+      await page.getByText(/^Загрузка · \d+%$/).first().waitFor({ state: 'hidden' });
       await pause(1200);
-      const audio = (await records()).find(r => r.storeId === id + '-audio');
+      audio = (await records()).find(r => r.storeId === id + '-audio');
       assert.equal(audio?.currentChapterIndex, index, JSON.stringify(audio));
       assert(audio.audioTimestamp > 0);
       await tab('Читать').click();
