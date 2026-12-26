@@ -230,8 +230,12 @@ check(seen.text === 'дама, с соб' && seen.visible, `the reader opens at 
 let after = await row('progress', 'lady');
 check(after.currentChapterIndex === before.currentChapterIndex && after.scrollOffsetOrPage === before.scrollOffsetOrPage, 'only looking leaves the reader\'s place alone');
 await page.keyboard.press('ArrowRight');
-await pause(1300);
-after = await row('progress', 'lady');
+// Saved a moment later; on a busy computer that takes longer.
+for (const until = Date.now() + 8000; Date.now() < until; ) {
+  await pause(400);
+  after = await row('progress', 'lady');
+  if (after.currentChapterIndex === 2) break;
+}
 check(after.currentChapterIndex === 2 && after.scrollOffsetOrPage > 0, `turning a page takes the place there (chapter ${after.currentChapterIndex + 1}, ${after.scrollOffsetOrPage.toFixed(2)})`);
 await btn('Вернуться').click();
 await pause(1300);

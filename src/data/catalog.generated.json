@@ -79,6 +79,109 @@
    "fileSize": 171533
   },
   {
+   "id": "skandal-v-bogemii",
+   "kind": "ebook",
+   "format": "fb2",
+   "title": "Скандал в Богемии",
+   "author": "Артур Конан Дойл",
+   "year": 1891,
+   "language": "ru",
+   "titleEn": "A Scandal in Bohemia",
+   "authorEn": "Arthur Conan Doyle",
+   "translator": "Boowie (ИИ-перевод)",
+   "ai": true,
+   "categories": [
+    "detective"
+   ],
+   "rating": 4.8,
+   "rank": 6,
+   "addedAt": "2026-12-26",
+   "synopsis": "К Шерлоку Холмсу приходит гость в маске: король Богемии. Перед свадьбой ему надо вернуть фотографию, которую хранит бывшая певица Ирэн Адлер, единственная, кто сумел перехитрить великого сыщика. Первый рассказ о Холмсе и Ватсоне в новом переводе, который сделал для Boowie искусственный интеллект.",
+   "synopsisEn": "A masked visitor calls on Sherlock Holmes: the King of Bohemia. Before his wedding he must get back a photograph kept by the former singer Irene Adler, the one person to outwit the great detective. The first short story of Holmes and Watson, in a new AI translation made for Boowie. In Russian.",
+   "coverUrl": "/store/covers/skandal-v-bogemii.jpg",
+   "coverCredit": "Мэри Кэссетт, «В ложе», 1878",
+   "coverCreditEn": "Mary Cassatt, “In the Loge”, 1878",
+   "formatLabel": "FB2",
+   "files": [
+    {
+     "url": "/store/books/skandal-v-bogemii.fb2",
+     "name": "skandal-v-bogemii.fb2",
+     "size": 222602
+    }
+   ],
+   "chapterCount": 3,
+   "pages": 23,
+   "fileSize": 222602
+  },
+  {
+   "id": "dary-volhvov",
+   "kind": "ebook",
+   "format": "fb2",
+   "title": "Дары волхвов",
+   "author": "О. Генри",
+   "year": 1905,
+   "language": "ru",
+   "titleEn": "The Gift of the Magi",
+   "authorEn": "O. Henry",
+   "translator": "Boowie (ИИ-перевод)",
+   "ai": true,
+   "categories": [
+    "classics"
+   ],
+   "rating": 4.7,
+   "rank": 14,
+   "addedAt": "2026-12-26",
+   "synopsis": "Канун Рождества, квартирка за восемь долларов в неделю и доллар восемьдесят семь центов на подарок. Делла и Джим решают порадовать друг друга, чего бы это ни стоило. Рождественский рассказ на десять минут в новом переводе, который сделал для Boowie искусственный интеллект.",
+   "synopsisEn": "Christmas Eve, a flat at eight dollars a week and one dollar eighty-seven cents for a present. Della and Jim each set out to make the other happy, whatever it costs. A ten-minute Christmas story in a new AI translation made for Boowie. In Russian.",
+   "coverUrl": "/store/covers/dary-volhvov.jpg",
+   "coverCredit": "Чайльд Хассам, «Улица Нью-Йорка», 1902",
+   "coverCreditEn": "Childe Hassam, “New York Street”, 1902",
+   "formatLabel": "FB2",
+   "files": [
+    {
+     "url": "/store/books/dary-volhvov.fb2",
+     "name": "dary-volhvov.fb2",
+     "size": 235019
+    }
+   ],
+   "chapterCount": 1,
+   "pages": 6,
+   "fileSize": 235019
+  },
+  {
+   "id": "viy",
+   "kind": "ebook",
+   "format": "fb2",
+   "title": "Вий",
+   "author": "Николай Гоголь",
+   "year": 1835,
+   "language": "ru",
+   "titleEn": "Viy",
+   "authorEn": "Nikolai Gogol",
+   "categories": [
+    "classics"
+   ],
+   "rating": 4.7,
+   "rank": 9,
+   "addedAt": "2026-12-26",
+   "synopsis": "Философ Хома Брут три ночи читает молитвы над гробом панночки в заброшенной церкви, и с каждой ночью меловой круг защищает его всё хуже. Самая страшная повесть Гоголя.",
+   "synopsisEn": "For three nights the seminarian Khoma Brut reads prayers over a young witch's coffin in an abandoned church, and each night the chalk circle around him feels less safe. Gogol's most frightening story. In Russian.",
+   "coverUrl": "/store/covers/viy.jpg",
+   "coverCredit": "Каспар Давид Фридрих, «Двое, созерцающие луну», 1825–1830",
+   "coverCreditEn": "Caspar David Friedrich, “Two Men Contemplating the Moon”, 1825–1830",
+   "formatLabel": "FB2",
+   "files": [
+    {
+     "url": "/store/books/viy.fb2",
+     "name": "viy.fb2",
+     "size": 284901
+    }
+   ],
+   "chapterCount": 1,
+   "pages": 41,
+   "fileSize": 284901
+  },
+  {
    "id": "chernyi-monah",
    "kind": "ebook",
    "format": "epub",

@@ -50,6 +50,14 @@ node scripts/content/render_pdfs.mjs "$SRC/works.json" scripts/content/catalog.s
 python3 -I scripts/content/generate_catalog.py "$SRC/works.json" scripts/content/catalog.source.json public src/data/catalog.generated.json
 ```
 
+## Translations made for Boowie
+
+`translated/` holds «Скандал в Богемии» (A Scandal in Bohemia, 1891) and «Дары волхвов» (The Gift of the Magi, 1905),
+translated from the English originals by an AI (Claude), because the well-known Russian translations are still under
+copyright. `# ` starts a chapter; `{X}` marks the speaker for a later narration by role and is dropped from the book:
+`{N}` the narrator (Watson in the first one), `{W}` Watson, `{H}` Holmes, `{R}` the King, `{I}` Irene Adler, `{D}` Della,
+`{J}` Jim, `{V}` other voices. A paragraph without a mark goes on in the previous voice.
+
 ## «Собака Баскервилей»: a translation and a cast of voices
 
 `hound/` holds a Russian translation of «The Hound of the Baskervilles» (1902, public domain) made by an AI (Claude)

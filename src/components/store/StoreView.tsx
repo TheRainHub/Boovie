@@ -147,7 +147,8 @@ function StoreCatalog() {
 function Overview({ onSelect, owned, onNew }: { onSelect: (i: StoreItem) => void; owned?: Map<string, string>; onNew: () => void }) {
   const featured = FEATURED.map((id) => storeItem(id)!).filter(Boolean);
   const audio = STORE_ITEMS.filter((i) => i.kind === "audiobook");
-  const ru = STORE_ITEMS.filter((i) => i.kind === "ebook" && i.language === "ru");
+  const ru = STORE_ITEMS.filter((i) => i.kind === "ebook" && i.language === "ru" && !i.translator);
+  const translated = STORE_ITEMS.filter((i) => i.kind === "ebook" && i.language === "ru" && i.translator);
   const en = STORE_ITEMS.filter((i) => i.language === "en");
   const top = [...STORE_ITEMS].sort((a, b) => a.rank - b.rank).slice(0, 5);
   const fresh = [...STORE_ITEMS].sort((a, b) => b.addedAt.localeCompare(a.addedAt) || a.rank - b.rank).slice(0, FRESH);
@@ -182,9 +183,10 @@ function Overview({ onSelect, owned, onNew }: { onSelect: (i: StoreItem) => void
       </section>
 
       <Rail title={t("Русская классика")} items={ru} onSelect={onSelect} owned={owned} />
+      {translated.length > 0 && <Rail title={t("Зарубежное на русском")} items={translated} onSelect={onSelect} owned={owned} />}
       <Rail title={t("На английском")} items={en} onSelect={onSelect} owned={owned} />
       <p className="px-5 pb-4 pt-10 text-[13px] leading-relaxed text-ink-3 sm:px-8">
-        {t("Все книги — общественное достояние: авторы и переводчики умерли больше 70 лет назад, книги изданы до 1931 года. Русская классика — из открытого корпуса русской прозы, английские издания — Standard Ebooks (CC0).")}
+        {t("Все книги — общественное достояние: авторы и переводчики умерли больше 70 лет назад, книги изданы до 1931 года. Русская классика — из открытого корпуса русской прозы, английские издания — Standard Ebooks (CC0). Книги с пометкой «ИИ-перевод» перевела для Boowie нейросеть.")}
       </p>
     </div>
   );

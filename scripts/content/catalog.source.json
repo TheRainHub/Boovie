@@ -30,6 +30,33 @@
       "synopsisEn": "Yalta, the seafront, a white Pomeranian and a holiday acquaintance that Gurov at first takes for one more light affair. But going back to Moscow ends nothing. Four short chapters — and one of the truest stories about a love that came too late. In Russian."
     },
     {
+      "id": "skandal-v-bogemii", "work": "skandal-v-bogemii", "kind": "ebook", "format": "fb2",
+      "title": "Скандал в Богемии", "author": "Артур Конан Дойл", "year": 1891, "language": "ru",
+      "titleEn": "A Scandal in Bohemia", "authorEn": "Arthur Conan Doyle", "translator": "Boowie (ИИ-перевод)", "ai": true,
+      "categories": ["detective"], "rating": 4.8, "rank": 6, "addedAt": "2026-12-26",
+      "cover": { "art": "edith-wharton_the-age-of-innocence", "focus": 0.3, "credit": "Мэри Кэссетт, «В ложе», 1878", "creditEn": "Mary Cassatt, “In the Loge”, 1878" },
+      "synopsis": "К Шерлоку Холмсу приходит гость в маске: король Богемии. Перед свадьбой ему надо вернуть фотографию, которую хранит бывшая певица Ирэн Адлер, единственная, кто сумел перехитрить великого сыщика. Первый рассказ о Холмсе и Ватсоне в новом переводе, который сделал для Boowie искусственный интеллект.",
+      "synopsisEn": "A masked visitor calls on Sherlock Holmes: the King of Bohemia. Before his wedding he must get back a photograph kept by the former singer Irene Adler, the one person to outwit the great detective. The first short story of Holmes and Watson, in a new AI translation made for Boowie. In Russian."
+    },
+    {
+      "id": "dary-volhvov", "work": "dary-volhvov", "kind": "ebook", "format": "fb2",
+      "title": "Дары волхвов", "author": "О. Генри", "year": 1905, "language": "ru",
+      "titleEn": "The Gift of the Magi", "authorEn": "O. Henry", "translator": "Boowie (ИИ-перевод)", "ai": true,
+      "categories": ["classics"], "rating": 4.7, "rank": 14, "addedAt": "2026-12-26",
+      "cover": { "art": "theodore-dreiser_sister-carrie", "focus": 0.5, "credit": "Чайльд Хассам, «Улица Нью-Йорка», 1902", "creditEn": "Childe Hassam, “New York Street”, 1902" },
+      "synopsis": "Канун Рождества, квартирка за восемь долларов в неделю и доллар восемьдесят семь центов на подарок. Делла и Джим решают порадовать друг друга, чего бы это ни стоило. Рождественский рассказ на десять минут в новом переводе, который сделал для Boowie искусственный интеллект.",
+      "synopsisEn": "Christmas Eve, a flat at eight dollars a week and one dollar eighty-seven cents for a present. Della and Jim each set out to make the other happy, whatever it costs. A ten-minute Christmas story in a new AI translation made for Boowie. In Russian."
+    },
+    {
+      "id": "viy", "work": "viy", "kind": "ebook", "format": "fb2",
+      "title": "Вий", "author": "Николай Гоголь", "year": 1835, "language": "ru",
+      "titleEn": "Viy", "authorEn": "Nikolai Gogol",
+      "categories": ["classics"], "rating": 4.7, "rank": 9, "addedAt": "2026-12-26",
+      "cover": { "art": "alexander-pushkin_eugene-onegin_henry-spalding", "focus": 0.38, "credit": "Каспар Давид Фридрих, «Двое, созерцающие луну», 1825–1830", "creditEn": "Caspar David Friedrich, “Two Men Contemplating the Moon”, 1825–1830" },
+      "synopsis": "Философ Хома Брут три ночи читает молитвы над гробом панночки в заброшенной церкви, и с каждой ночью меловой круг защищает его всё хуже. Самая страшная повесть Гоголя.",
+      "synopsisEn": "For three nights the seminarian Khoma Brut reads prayers over a young witch's coffin in an abandoned church, and each night the chalk circle around him feels less safe. Gogol's most frightening story. In Russian."
+    },
+    {
       "id": "chernyi-monah", "work": "chernyi-monah", "kind": "ebook", "format": "epub",
       "title": "Чёрный монах", "author": "Антон Чехов", "year": 1894, "language": "ru",
       "titleEn": "The Black Monk", "authorEn": "Anton Chekhov",
