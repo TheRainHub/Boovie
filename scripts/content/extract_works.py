@@ -4,6 +4,7 @@ Usage: python3 -I extract_works.py <russian-novels-corpus-dir> <standard-ebooks-
 
 Russian texts come from the JoannaBy/RussianNovels corpus (19th-century authors only, public domain).
 English texts come from Standard Ebooks source repositories (CC0).
+Translations made for Boowie are in translated/ and hound/ next to this script.
 """
 
 import json
@@ -559,9 +560,31 @@ def se_work(repo: Path, wid: str) -> dict:
     return {"id": wid, "title": title, "author": author, "standardEbooks": str(repo)}
 
 
+def translated_works() -> list[dict]:
+    """«# » starts a chapter, paragraphs are apart by blank lines. The marks for a narration by role are not shown:
+    {X} is the speaker, and of {{shown|spoken}} the first part stays."""
+    here = Path(__file__).parent
+    works = []
+    for wid, title, author, files in [
+        ("skandal-v-bogemii", "Скандал в Богемии", "Артур Конан Дойл", [here / "translated/skandal-v-bogemii.txt"]),
+        ("dary-volhvov", "Дары волхвов", "О. Генри", [here / "translated/dary-volhvov.txt"]),
+        ("sobaka-baskerviley", "Собака Баскервилей", "Артур Конан Дойл", sorted((here / "hound").glob("[0-9][0-9].txt"))),
+    ]:
+        text = "\n\n".join(f.read_text(encoding="utf-8").strip() for f in files)
+        text = re.sub(r"\{\{(.*?)\|.*?\}\}", r"\1", text)
+        chapters = []
+        for block in re.split(r"\n\s*\n", text.strip()):
+            if block.startswith("# "):
+                chapters.append({"title": block[2:].strip(), "epigraph": [], "paragraphs": []})
+            else:
+                chapters[-1]["paragraphs"].append(re.sub(r"\{[A-Z]\}", "", block).strip())
+        works.append({"id": wid, "title": title, "author": author, "chapters": chapters})
+    return works
+
+
 def main() -> None:
     corpus, se_dir, out = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
-    works = ru_works(corpus) + ru_works_more(corpus)
+    works = ru_works(corpus) + ru_works_more(corpus) + translated_works()
     for wid, repo in [
         ("time-machine", "h-g-wells_the-time-machine"),
         ("war-of-the-worlds", "h-g-wells_the-war-of-the-worlds"),

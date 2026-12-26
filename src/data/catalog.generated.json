@@ -27,7 +27,6 @@
    "rating": 4.9,
    "rank": 3,
    "addedAt": "2026-10-20",
-   "companion": "pikovaya-dama-audio",
    "synopsis": "Молодой военный инженер Германн — расчётливый и осторожный человек, у которого, по словам Томского, «профиль Наполеона, а душа Мефистофеля», — узнаёт легенду о трёх картах, которые никогда не проигрывают. Ради тайны старой графини он готов переступить через всё. Самая загадочная повесть Пушкина: Петербург тридцатых годов, азарт, мистика и цена одержимости.",
    "synopsisEn": "Hermann, a young military engineer, careful and calculating — “the profile of Napoleon and the soul of Mephistopheles”, as Tomsky puts it — hears the legend of three cards that never lose. For the old countess's secret he is ready to step over anything. Pushkin's most mysterious story: St Petersburg in the 1830s, gambling, the uncanny and the price of obsession. In Russian.",
    "coverUrl": "/store/covers/pikovaya-dama.jpg",
@@ -46,42 +45,6 @@
    "fileSize": 147198
   },
   {
-   "id": "pikovaya-dama-audio",
-   "kind": "audiobook",
-   "format": "m4b",
-   "title": "Пиковая дама",
-   "author": "Александр Пушкин",
-   "year": 1834,
-   "language": "ru",
-   "titleEn": "The Queen of Spades",
-   "authorEn": "Alexander Pushkin",
-   "narrator": "RHVoice · голос «Александр»",
-   "narratorEn": "RHVoice · voice “Aleksandr”",
-   "categories": [
-    "classics"
-   ],
-   "rating": 4.7,
-   "rank": 6,
-   "addedAt": "2026-10-21",
-   "companion": "pikovaya-dama",
-   "synopsis": "Полная аудиоверсия повести в одном файле M4B со встроенными главами — переключайтесь между главами прямо с экрана блокировки. Озвучено синтезатором речи RHVoice. Синхронизируется с электронной версией: начните читать, продолжите слушать.",
-   "synopsisEn": "The complete story as an audiobook in one M4B file with built-in chapters — switch chapters right from the lock screen. Narrated by the RHVoice speech synthesizer. Stays in sync with the e-book: start reading, go on listening. In Russian.",
-   "coverUrl": "/store/covers/pikovaya-dama-audio.jpg",
-   "coverCredit": "Эдвард Мунк, «Игроки в Монте-Карло», 1892",
-   "coverCreditEn": "Edvard Munch, “Gamblers in Monte Carlo”, 1892",
-   "formatLabel": "M4B",
-   "files": [
-    {
-     "url": "/store/audio/pikovaya-dama-audio.m4b",
-     "name": "pikovaya-dama-audio.m4b",
-     "size": 18756941
-    }
-   ],
-   "duration": 3619.13,
-   "chapterCount": 7,
-   "fileSize": 18756941
-  },
-  {
    "id": "dama-s-sobachkoy",
    "kind": "ebook",
    "format": "fb2",
@@ -98,7 +61,6 @@
    "rating": 4.8,
    "rank": 7,
    "addedAt": "2026-10-18",
-   "companion": "dama-s-sobachkoy-audio",
    "synopsis": "Ялта, набережная, белый шпиц и случайное курортное знакомство, которое Гуров поначалу считает очередным лёгким романом. Но возвращение в Москву ничего не заканчивает. Четыре коротких главы — и одна из самых точных историй о любви, пришедшей слишком поздно.",
    "synopsisEn": "Yalta, the seafront, a white Pomeranian and a holiday acquaintance that Gurov at first takes for one more light affair. But going back to Moscow ends nothing. Four short chapters — and one of the truest stories about a love that came too late. In Russian.",
    "coverUrl": "/store/covers/dama-s-sobachkoy.jpg",
@@ -117,126 +79,142 @@
    "fileSize": 171533
   },
   {
-   "id": "dama-s-sobachkoy-audio",
-   "kind": "audiobook",
-   "format": "mp3-multi",
-   "title": "Дама с собачкой",
-   "author": "Антон Чехов",
-   "year": 1899,
+   "id": "sobaka-baskerviley",
+   "kind": "ebook",
+   "format": "fb2",
+   "title": "Собака Баскервилей",
+   "author": "Артур Конан Дойл",
+   "year": 1902,
    "language": "ru",
-   "titleEn": "The Lady with the Dog",
-   "authorEn": "Anton Chekhov",
-   "narrator": "RHVoice · голос «Ирина»",
-   "narratorEn": "RHVoice · voice “Irina”",
+   "titleEn": "The Hound of the Baskervilles",
+   "authorEn": "Arthur Conan Doyle",
+   "translator": "Boowie (ИИ-перевод)",
+   "ai": true,
    "categories": [
-    "classics",
-    "psychology"
+    "detective"
    ],
-   "rating": 4.6,
-   "rank": 14,
-   "addedAt": "2026-10-22",
-   "companion": "dama-s-sobachkoy",
-   "synopsis": "Аудиокнига из четырёх MP3-файлов — по одному на главу, с ID3-тегами и обложкой. Пример того, как приложение собирает несколько дорожек в единую книгу. Озвучено синтезатором речи RHVoice.",
-   "synopsisEn": "An audiobook in four MP3 files — one per chapter, with ID3 tags and a cover. Shows how the app gathers several tracks into one book. Narrated by the RHVoice speech synthesizer. In Russian.",
-   "coverUrl": "/store/covers/dama-s-sobachkoy-audio.jpg",
-   "coverCredit": "Эмиль Фриан, «Отброшенные тени», 1891",
-   "coverCreditEn": "Émile Friant, “Cast Shadows”, 1891",
-   "formatLabel": "MP3 × 4",
+   "rating": 4.8,
+   "rank": 2,
+   "addedAt": "2026-12-26",
+   "synopsis": "Над родом Баскервилей тяготеет легенда о дьявольской собаке, и вот сэр Чарльз умирает у болот с ужасом на лице. Самое знаменитое дело Шерлока Холмса в новом переводе, который сделал для Boowie искусственный интеллект.",
+   "synopsisEn": "A legend of a hellish hound hangs over the Baskerville family, and now Sir Charles dies by the moor with terror on his face. The most famous case of Sherlock Holmes, in a new AI translation made for Boowie. In Russian.",
+   "coverUrl": "/store/covers/sobaka-baskerviley.jpg",
+   "coverCredit": "Каспар Давид Фридрих, «Пейзаж Исполиновых гор с поднимающимся туманом», 1820",
+   "coverCreditEn": "Caspar David Friedrich, “Riesengebirge Landscape with Rising Fog”, 1820",
+   "formatLabel": "FB2",
    "files": [
     {
-     "url": "/store/audio/dama-s-sobachkoy-audio-01.mp3",
-     "name": "dama-s-sobachkoy-audio-01.mp3",
-     "size": 1662117
-    },
-    {
-     "url": "/store/audio/dama-s-sobachkoy-audio-02.mp3",
-     "name": "dama-s-sobachkoy-audio-02.mp3",
-     "size": 2979911
-    },
-    {
-     "url": "/store/audio/dama-s-sobachkoy-audio-03.mp3",
-     "name": "dama-s-sobachkoy-audio-03.mp3",
-     "size": 3269737
-    },
-    {
-     "url": "/store/audio/dama-s-sobachkoy-audio-04.mp3",
-     "name": "dama-s-sobachkoy-audio-04.mp3",
-     "size": 1646663
+     "url": "/store/books/sobaka-baskerviley.fb2",
+     "name": "sobaka-baskerviley.fb2",
+     "size": 624393
     }
    ],
-   "duration": 2349.16,
-   "chapterCount": 4,
-   "fileSize": 9558428
+   "chapterCount": 15,
+   "pages": 152,
+   "fileSize": 624393
   },
   {
-   "id": "vystrel-audio",
-   "kind": "audiobook",
-   "format": "mp3-chapters",
-   "title": "Выстрел",
-   "author": "Александр Пушкин",
-   "year": 1831,
+   "id": "skandal-v-bogemii",
+   "kind": "ebook",
+   "format": "fb2",
+   "title": "Скандал в Богемии",
+   "author": "Артур Конан Дойл",
+   "year": 1891,
    "language": "ru",
-   "titleEn": "The Shot",
-   "authorEn": "Alexander Pushkin",
-   "narrator": "RHVoice · голос «Михаил»",
-   "narratorEn": "RHVoice · voice “Mikhail”",
+   "titleEn": "A Scandal in Bohemia",
+   "authorEn": "Arthur Conan Doyle",
+   "translator": "Boowie (ИИ-перевод)",
+   "ai": true,
+   "categories": [
+    "detective"
+   ],
+   "rating": 4.8,
+   "rank": 6,
+   "addedAt": "2026-12-26",
+   "synopsis": "К Шерлоку Холмсу приходит гость в маске: король Богемии. Перед свадьбой ему надо вернуть фотографию, которую хранит бывшая певица Ирэн Адлер, единственная, кто сумел перехитрить великого сыщика. Первый рассказ о Холмсе и Ватсоне в новом переводе, который сделал для Boowie искусственный интеллект.",
+   "synopsisEn": "A masked visitor calls on Sherlock Holmes: the King of Bohemia. Before his wedding he must get back a photograph kept by the former singer Irene Adler, the one person to outwit the great detective. The first short story of Holmes and Watson, in a new AI translation made for Boowie. In Russian.",
+   "coverUrl": "/store/covers/skandal-v-bogemii.jpg",
+   "coverCredit": "Мэри Кэссетт, «В ложе», 1878",
+   "coverCreditEn": "Mary Cassatt, “In the Loge”, 1878",
+   "formatLabel": "FB2",
+   "files": [
+    {
+     "url": "/store/books/skandal-v-bogemii.fb2",
+     "name": "skandal-v-bogemii.fb2",
+     "size": 222602
+    }
+   ],
+   "chapterCount": 3,
+   "pages": 23,
+   "fileSize": 222602
+  },
+  {
+   "id": "dary-volhvov",
+   "kind": "ebook",
+   "format": "fb2",
+   "title": "Дары волхвов",
+   "author": "О. Генри",
+   "year": 1905,
+   "language": "ru",
+   "titleEn": "The Gift of the Magi",
+   "authorEn": "O. Henry",
+   "translator": "Boowie (ИИ-перевод)",
+   "ai": true,
    "categories": [
     "classics"
    ],
-   "rating": 4.5,
-   "rank": 20,
-   "addedAt": "2026-10-23",
-   "synopsis": "Первая из «Повестей Белкина»: отставной гусар Сильвио шесть лет хранит право на неиспользованный выстрел. Один MP3-файл с главами в ID3-тегах (CHAP) — приложение читает их прямо из файла. Озвучено синтезатором речи RHVoice.",
-   "synopsisEn": "The first of The Tales of Belkin: the retired hussar Silvio has been keeping his right to an unfired shot for six years. One MP3 file with chapters in its ID3 tags (CHAP) — the app reads them straight from the file. Narrated by the RHVoice speech synthesizer. In Russian.",
-   "coverUrl": "/store/covers/vystrel-audio.jpg",
-   "coverCredit": "Ян Цёнглиньский, «Кавказец», 1890",
-   "coverCreditEn": "Jan Ciągliński, “A Caucasian”, 1890",
-   "formatLabel": "MP3",
+   "rating": 4.7,
+   "rank": 14,
+   "addedAt": "2026-12-26",
+   "synopsis": "Канун Рождества, квартирка за восемь долларов в неделю и доллар восемьдесят семь центов на подарок. Делла и Джим решают порадовать друг друга, чего бы это ни стоило. Рождественский рассказ на десять минут в новом переводе, который сделал для Boowie искусственный интеллект.",
+   "synopsisEn": "Christmas Eve, a flat at eight dollars a week and one dollar eighty-seven cents for a present. Della and Jim each set out to make the other happy, whatever it costs. A ten-minute Christmas story in a new AI translation made for Boowie. In Russian.",
+   "coverUrl": "/store/covers/dary-volhvov.jpg",
+   "coverCredit": "Чайльд Хассам, «Улица Нью-Йорка», 1902",
+   "coverCreditEn": "Childe Hassam, “New York Street”, 1902",
+   "formatLabel": "FB2",
    "files": [
     {
-     "url": "/store/audio/vystrel-audio.mp3",
-     "name": "vystrel-audio.mp3",
-     "size": 5694763
+     "url": "/store/books/dary-volhvov.fb2",
+     "name": "dary-volhvov.fb2",
+     "size": 235019
     }
    ],
-   "duration": 1406.73,
-   "chapterCount": 2,
-   "fileSize": 5694763
+   "chapterCount": 1,
+   "pages": 6,
+   "fileSize": 235019
   },
   {
-   "id": "viy-audio",
-   "kind": "audiobook",
-   "format": "mp3-single",
+   "id": "viy",
+   "kind": "ebook",
+   "format": "fb2",
    "title": "Вий",
    "author": "Николай Гоголь",
    "year": 1835,
    "language": "ru",
    "titleEn": "Viy",
    "authorEn": "Nikolai Gogol",
-   "narrator": "RHVoice · голос «Юрий»",
-   "narratorEn": "RHVoice · voice “Yuriy”",
    "categories": [
     "classics"
    ],
    "rating": 4.7,
    "rank": 9,
-   "addedAt": "2026-10-19",
-   "synopsis": "Философ Хома Брут три ночи читает молитвы над гробом панночки в заброшенной церкви. Гоголевская повесть написана без деления на главы, поэтому плеер автоматически размечает файл на части по 20 минут. Озвучено синтезатором речи RHVoice.",
-   "synopsisEn": "For three nights the seminarian Khoma Brut reads prayers over a young witch's coffin in an abandoned church. Gogol wrote the story without chapters, so the player divides the file into 20-minute parts by itself. Narrated by the RHVoice speech synthesizer. In Russian.",
-   "coverUrl": "/store/covers/viy-audio.jpg",
+   "addedAt": "2026-12-26",
+   "synopsis": "Философ Хома Брут три ночи читает молитвы над гробом панночки в заброшенной церкви, и с каждой ночью меловой круг защищает его всё хуже. Самая страшная повесть Гоголя.",
+   "synopsisEn": "For three nights the seminarian Khoma Brut reads prayers over a young witch's coffin in an abandoned church, and each night the chalk circle around him feels less safe. Gogol's most frightening story. In Russian.",
+   "coverUrl": "/store/covers/viy.jpg",
    "coverCredit": "Каспар Давид Фридрих, «Двое, созерцающие луну», 1825–1830",
    "coverCreditEn": "Caspar David Friedrich, “Two Men Contemplating the Moon”, 1825–1830",
-   "formatLabel": "MP3",
+   "formatLabel": "FB2",
    "files": [
     {
-     "url": "/store/audio/viy-audio.mp3",
-     "name": "viy-audio.mp3",
-     "size": 23846357
+     "url": "/store/books/viy.fb2",
+     "name": "viy.fb2",
+     "size": 284901
     }
    ],
-   "duration": 5946.94,
-   "chapterCount": 5,
-   "fileSize": 23846357
+   "chapterCount": 1,
+   "pages": 41,
+   "fileSize": 284901
   },
   {
    "id": "chernyi-monah",

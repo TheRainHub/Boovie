@@ -1,5 +1,5 @@
 /**
- * Parser integration tests against the real files shipped in public/store.
+ * Parser integration tests against the real books shipped in public/store and the tones in scripts/fixtures/audio.
  * Run: npm test   (tsx + linkedom's DOMParser; pdf.js legacy build runs without a worker in Node)
  */
 import assert from "node:assert/strict";
@@ -10,6 +10,8 @@ import { DOMParser as LinkedomParser } from "linkedom";
 (globalThis as unknown as { DOMParser: unknown }).DOMParser = LinkedomParser;
 
 const root = join(process.cwd(), "public/store");
+const audioDir = join(process.cwd(), "scripts/fixtures/audio");
+const tracks = readdirSync(audioDir).filter((f) => f.startsWith("track-")).sort();
 const blobOf = (p: string, type = "") => new Blob([readFileSync(p)], { type });
 let failures = 0;
 
@@ -150,25 +152,25 @@ async function main() {
 
   console.log("Audio");
   await test("M4B: QuickTime chapter track + ilst tags + cover", async () => {
-    const meta = await readAudioMetadata(blobOf(join(root, "audio/pikovaya-dama-audio.m4b")));
+    const meta = await readAudioMetadata(blobOf(join(audioDir, "chapters.m4b")));
     assert.equal(meta.container, "mp4");
     assert.equal(meta.album, "Пиковая дама");
     assert.equal(meta.artist, "Александр Пушкин");
     assert.deepEqual(meta.chapters.map((c) => c.title), ["Глава I", "Глава II", "Глава III", "Глава IV", "Глава V", "Глава VI", "Заключение"]);
-    assert.ok(Math.abs(meta.chapters[1].start - 465.02) < 0.05, String(meta.chapters[1].start));
+    assert.ok(Math.abs(meta.chapters[1].start - 10) < 0.05, String(meta.chapters[1].start));
     assert.ok(meta.cover && meta.cover.size > 10_000);
-    assert.ok(Math.abs(meta.duration! - 3619.1) < 1, String(meta.duration));
+    assert.ok(Math.abs(meta.duration! - 70) < 1, String(meta.duration));
   });
   await test("MP3: ID3v2.4 CHAP/CTOC chapters + Info-header duration", async () => {
-    const meta = await readAudioMetadata(blobOf(join(root, "audio/vystrel-audio.mp3")));
+    const meta = await readAudioMetadata(blobOf(join(audioDir, "chapters.mp3")));
     assert.deepEqual(meta.chapters.map((c) => c.title), ["Глава I", "Глава II"]);
-    assert.ok(Math.abs(meta.chapters[1].start - 800.99) < 0.01);
-    assert.ok(Math.abs(meta.duration! - 1406.7) < 1.5, String(meta.duration));
+    assert.ok(Math.abs(meta.chapters[1].start - 12) < 0.01);
+    assert.ok(Math.abs(meta.duration! - 24) < 0.5, String(meta.duration));
     assert.ok(meta.cover && meta.cover.type === "image/jpeg");
   });
   await test("multi-file MP3 → one book, sorted by track tags", async () => {
-    const files = readdirSync(join(root, "audio")).filter((f) => f.startsWith("dama-s-sobachkoy-audio-")).reverse();
-    const book = await parseAudio(files.map((f) => ({ blob: blobOf(join(root, "audio", f), "audio/mpeg"), name: f })));
+    const files = [...tracks].reverse();
+    const book = await parseAudio(files.map((f) => ({ blob: blobOf(join(audioDir, f), "audio/mpeg"), name: f })));
     assert.equal(book.title, "Дама с собачкой");
     assert.deepEqual(book.chapters.map((c) => c.title), ["Глава I", "Глава II", "Глава III", "Глава IV"]);
     assert.deepEqual(book.chapters.map((c) => c.sourceIndex), [0, 1, 2, 3]);
@@ -176,13 +178,19 @@ async function main() {
     assert.equal(book.chapters[1].startTime, book.chapters[0].duration);
   });
   await test("single MP3 without chapters → 20-minute markers", async () => {
-    const book = await parseAudio([{ blob: blobOf(join(root, "audio/viy-audio.mp3")), name: "viy-audio.mp3" }]);
+    // One tone repeated to 100 minutes, without tags.
+    const { mp3Frames } = await import("../src/lib/parsers/audioMetadata");
+    const bytes = new Uint8Array(readFileSync(join(audioDir, tracks[0])));
+    const frames = mp3Frames(bytes);
+    const seconds = (await readAudioMetadata(new Blob([frames as BlobPart]))).duration!;
+    const times = Math.round(6000 / seconds);
+    const book = await parseAudio([{ blob: new Blob(Array<BlobPart>(times).fill(frames as BlobPart)), name: "Вий.mp3" }]);
     assert.equal(book.chapters.length, 5);
     assert.equal(book.chapters[1].fileStart, 1200);
-    assert.ok(Math.abs(book.duration! - 5947) < 3, String(book.duration));
+    assert.ok(Math.abs(book.duration! - times * seconds) < 30, String(book.duration));
   });
   await test("FairPlay-protected M4B is refused with a clear message", async () => {
-    const bytes = new Uint8Array(readFileSync(join(root, "audio/pikovaya-dama-audio.m4b")));
+    const bytes = new Uint8Array(readFileSync(join(audioDir, "chapters.m4b")));
     // Turn the AAC sample entry into FairPlay's 'drms' (what iTunes/Apple Books purchases contain).
     const stsd = Buffer.from(bytes).indexOf("stsd");
     const entry = Buffer.from(bytes).indexOf("mp4a", stsd);
@@ -192,7 +200,7 @@ async function main() {
     assert.equal(meta.codec, "drms");
     assert.equal(meta.encrypted, true);
     await assert.rejects(parseAudio([{ blob: new Blob([bytes]), name: "Купленная книга.m4b" }]), /DRM/);
-    const clean = await readAudioMetadata(blobOf(join(root, "audio/pikovaya-dama-audio.m4b")));
+    const clean = await readAudioMetadata(blobOf(join(audioDir, "chapters.m4b")));
     assert.equal(clean.codec, "mp4a");
     assert.equal(clean.encrypted, false);
   });
@@ -248,7 +256,7 @@ async function main() {
     assert.equal(audioBookTitle({ file: "Стругацкие - Пикник на обочине.m4b", author: "Аркадий и Борис Стругацкие" }), "Пикник на обочине");
   });
   await test("audiobook: an untagged loose file named «Автор - Название» gives both", async () => {
-    const bytes = readFileSync(join(root, "audio", readdirSync(join(root, "audio")).find((n) => n.startsWith("dama-s-sobachkoy-audio-"))!));
+    const bytes = readFileSync(join(audioDir, tracks[0]));
     // Drop the ID3v2 tag so only the name is left.
     const size = ((bytes[6] & 0x7f) << 21) | ((bytes[7] & 0x7f) << 14) | ((bytes[8] & 0x7f) << 7) | (bytes[9] & 0x7f);
     const bare = bytes.subarray(bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33 ? 10 + size : 0);
@@ -284,8 +292,7 @@ async function main() {
   });
   await test("streaming ZIP (deflate + store) of an audiobook folder → one book", async () => {
     const zip = new JSZip();
-    const mp3s = readdirSync(join(root, "audio")).filter((n) => n.startsWith("dama-s-sobachkoy-audio-"));
-    for (const n of mp3s) zip.file(`Чехов Антон - Дама с собачкой/${n}`, readFileSync(join(root, "audio", n)), { compression: "DEFLATE" });
+    for (const n of tracks) zip.file(`Чехов Антон - Дама с собачкой/${n}`, readFileSync(join(audioDir, n)), { compression: "DEFLATE" });
     zip.file("Чехов Антон - Дама с собачкой/cover.jpg", readFileSync(join(root, "covers/dama-s-sobachkoy.jpg")), { compression: "STORE" });
     zip.file("__MACOSX/Чехов Антон - Дама с собачкой/._cover.jpg", "junk");
     const archive = new Blob([(await zip.generateAsync({ type: "uint8array" })) as Uint8Array<ArrayBuffer>]);
@@ -317,8 +324,8 @@ async function main() {
     assert.equal(await detectKind(blobOf(join(root, "books/time-machine.epub")), "x.epub"), "epub");
     assert.equal(await detectKind(blobOf(join(root, "books/anna-karenina.fb2.zip")), "anna-karenina.fb2.zip"), "fb2");
     assert.equal(await detectKind(blobOf(join(root, "books/otcy-i-deti.fb2")), "x"), "fb2");
-    assert.equal(await detectKind(blobOf(join(root, "audio/vystrel-audio.mp3")), "x"), "audio");
-    assert.equal(await detectKind(blobOf(join(root, "audio/pikovaya-dama-audio.m4b")), "x"), "audio");
+    assert.equal(await detectKind(blobOf(join(audioDir, "chapters.mp3")), "x"), "audio");
+    assert.equal(await detectKind(blobOf(join(audioDir, "chapters.m4b")), "x"), "audio");
   });
 
   console.log("Integrations");
@@ -359,8 +366,8 @@ async function main() {
     assert.equal(chunks.join(" ").replace(/\s+/g, " ").length, ["Короткий абзац.", long].join(" ").length);
   });
   await test("MP3 pieces concatenate: tags and the Xing frame are dropped, duration adds up", async () => {
-    const files = readdirSync(join(root, "audio")).filter((f) => f.startsWith("dama-s-sobachkoy-audio-")).sort().slice(0, 2);
-    const parts = files.map((f) => new Uint8Array(readFileSync(join(root, "audio", f))));
+    const files = tracks.slice(0, 2);
+    const parts = files.map((f) => new Uint8Array(readFileSync(join(audioDir, f))));
     const metas = await Promise.all(parts.map((p) => readAudioMetadata(new Blob([p as BlobPart]))));
     const joined = new Blob(parts.map((p) => mp3Frames(p) as BlobPart), { type: "audio/mpeg" });
     const meta = await readAudioMetadata(joined);

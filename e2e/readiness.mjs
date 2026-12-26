@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { BASE, browser } from './harness.mjs';
 
 const b = await browser();
 const page = await b.newPage({ viewport: { width: 412, height: 915 }, locale: 'ru-RU', serviceWorkers: 'block' });
 page.setDefaultTimeout(15000);
+const catalog = JSON.parse(readFileSync('src/data/catalog.generated.json', 'utf8')).items;
 const errors = [];
 const lookups = [];
 page.on('pageerror', e => errors.push(e.message));
@@ -104,14 +106,19 @@ try {
 
   if (!play) {
     await go('/store/');
-    await tab('Электронные').click();
+    const audiobooks = catalog.filter(i => i.kind === 'audiobook');
+    assert.equal(await tab('Аудиокниги').count(), audiobooks.length ? 1 : 0);
+    assert.equal(await page.getByText('Аудиокниги', { exact: true }).count(), audiobooks.length ? 2 : 0);
+    assert.equal(await button('Читать и слушать').count() + await page.getByText('Читать и слушать', { exact: true }).count(), audiobooks.some(i => i.companion) ? 1 : 0);
+    console.log('ok   the store shows audiobook sections only when it has audiobooks (' + audiobooks.length + ')');
+    await tab('Топ').click();
     await page.getByLabel('Поиск по каталогу').fill('Пиковая дама');
     await page.locator('main button', { hasText: 'Пиковая дама' }).first().click();
     await sheet.waitFor();
     await page.goBack();
     await sheet.waitFor({ state: 'hidden' });
     assert.equal(await page.getByLabel('Поиск по каталогу').inputValue(), 'Пиковая дама');
-    assert.equal(await tab('Электронные').getAttribute('aria-selected'), 'true');
+    assert.equal(await tab('Топ').getAttribute('aria-selected'), 'true');
     console.log('ok   back closes item and preserves search');
 
     for (const [id, title, index] of [['dama-s-sobachkoy', 'III', 2], ['pikovaya-dama', 'II', 1]]) {
@@ -131,6 +138,19 @@ try {
       }
       const before = (await records()).find(r => r.storeId === id);
       await tab('Слушать').click();
+      if (!catalog.some(i => i.id === id + '-audio')) {
+        // No recording in the store: the reader offers to voice the text instead.
+        await page.getByText('Аудиоверсия недоступна').waitFor();
+        assert.equal(await button('Скачать аудиоверсию').count(), 0);
+        await tab('Читать').click();
+        await button('Оглавление').waitFor();
+        await pause(650);
+        const back = (await records()).find(r => r.storeId === id);
+        assert.equal(before.currentChapterIndex, back.currentChapterIndex);
+        assert.equal(before.scrollOffsetOrPage, back.scrollOffsetOrPage);
+        console.log('ok   ' + id + ' → ' + title + ' → no recording is offered → same reading position');
+        continue;
+      }
       await button('Скачать аудиоверсию').click();
       await tab('Читать').waitFor({ timeout: 60000 });
       // The button turns into a progress label while the file downloads, so wait for the saved edition itself.

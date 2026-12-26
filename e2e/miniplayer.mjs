@@ -28,7 +28,7 @@ function wav(seconds = 60, rate = 8000) {
 
 // An e-book from the store.
 await page.goto(BASE + '/store/');
-await page.getByRole('tab', { name: 'Электронные', exact: true }).click();
+await page.getByRole('tab', { name: 'Топ', exact: true }).click();
 await page.getByLabel('Поиск по каталогу').fill('Пиковая дама');
 await page.locator('main button', { hasText: 'Пиковая дама' }).first().click();
 await dlg().getByRole('button', { name: 'Скачать в библиотеку' }).click();
