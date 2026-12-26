@@ -20,8 +20,10 @@ import { t } from "@/lib/i18n";
 
 type Tab = "overview" | "librarr" | "audio" | "ebooks" | "top" | "new" | `cat:${CategoryId}`;
 const CHIP_ORDER: CategoryId[] = ["classics", "scifi", "detective", "adventure", "psychology", "science", "bio", "design", "tech"];
-const FEATURED = ["anna-karenina", "viy-audio", "bratya-karamazovy", "sherlock-holmes", "pikovaya-dama"];
+const FEATURED = ["anna-karenina", "mertvye-dushi", "bratya-karamazovy", "sherlock-holmes", "pikovaya-dama"];
 const FRESH = 12;
+/** Without audiobooks in the catalog their tab, shelf and card stay hidden. */
+const HAS_AUDIO = STORE_ITEMS.some((i) => i.kind === "audiobook");
 
 // Letters and digits only: «о генри» finds «О. Генри», «доктор джекил» finds «Dr. Jekyll».
 const norm = (s: string) => s.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim(); // i18n-ignore
@@ -112,8 +114,7 @@ function StoreCatalog() {
         options={[
           { value: "overview", label: t("Обзор") },
           ...(librarr ? [{ value: "librarr" as Tab, label: "Librarr" }] : []),
-          { value: "audio", label: t("Аудиокниги") },
-          { value: "ebooks", label: t("Электронные") },
+          ...(HAS_AUDIO ? [{ value: "audio" as Tab, label: t("Аудиокниги") }, { value: "ebooks" as Tab, label: t("Электронные") }] : []),
           { value: "top", label: t("Топ") },
           { value: "new", label: t("Новинки") },
           ...CHIP_ORDER.map((c) => ({ value: `cat:${c}` as Tab, label: categoryName(c) })),
@@ -150,7 +151,8 @@ function Overview({ onSelect, owned, onNew }: { onSelect: (i: StoreItem) => void
   const en = STORE_ITEMS.filter((i) => i.language === "en");
   const top = [...STORE_ITEMS].sort((a, b) => a.rank - b.rank).slice(0, 5);
   const fresh = [...STORE_ITEMS].sort((a, b) => b.addedAt.localeCompare(a.addedAt) || a.rank - b.rank).slice(0, FRESH);
-  const pair = [storeItem("pikovaya-dama")!, storeItem("pikovaya-dama-audio")!];
+  const paired = STORE_ITEMS.find((i) => i.kind === "ebook" && storeItem(i.companion)?.kind === "audiobook");
+  const pair = paired && [paired, storeItem(paired.companion)!];
 
   return (
     <div className="pt-4">
@@ -161,9 +163,9 @@ function Overview({ onSelect, owned, onNew }: { onSelect: (i: StoreItem) => void
       </div>
 
       <Rail title={t("Новые поступления")} items={fresh} onSelect={onSelect} owned={owned} onAll={onNew} />
-      <Rail title={t("Аудиокниги")} items={audio} onSelect={onSelect} owned={owned} />
+      {audio.length > 0 && <Rail title={t("Аудиокниги")} items={audio} onSelect={onSelect} owned={owned} />}
 
-      <button type="button" onClick={() => onSelect(pair[0])} className="mx-5 mt-9 flex w-[calc(100%-40px)] items-center gap-4 rounded-[22px] bg-surface-2 p-4 text-left active:opacity-85 sm:mx-8 sm:w-[calc(100%-64px)] sm:max-w-[640px]">
+      {pair && <button type="button" onClick={() => onSelect(pair[0])} className="mx-5 mt-9 flex w-[calc(100%-40px)] items-center gap-4 rounded-[22px] bg-surface-2 p-4 text-left active:opacity-85 sm:mx-8 sm:w-[calc(100%-64px)] sm:max-w-[640px]">
         <div className="flex shrink-0 items-end">
           <div className="w-[54px]"><BookCover url={pair[0].coverUrl} title={pair[0].title} sizes="sm" /></div>
           <div className="-ml-3 w-[66px]"><BookCover url={pair[1].coverUrl} title={pair[1].title} square sizes="sm" /></div>
@@ -172,7 +174,7 @@ function Overview({ onSelect, owned, onNew }: { onSelect: (i: StoreItem) => void
           <div className="text-[18px] font-extrabold tracking-[-0.015em]">{t("Читать и слушать")}</div>
           <p className="mt-1 text-[14px] leading-snug text-ink-2">{t("Текст и аудиокнига одной книги: переключайтесь с той же главы.")}</p>
         </div>
-      </button>
+      </button>}
 
       <section className="mt-9 px-5 sm:px-8">
         <SectionTitle title={t("Топ")} action={5} />
@@ -182,7 +184,7 @@ function Overview({ onSelect, owned, onNew }: { onSelect: (i: StoreItem) => void
       <Rail title={t("Русская классика")} items={ru} onSelect={onSelect} owned={owned} />
       <Rail title={t("На английском")} items={en} onSelect={onSelect} owned={owned} />
       <p className="px-5 pb-4 pt-10 text-[13px] leading-relaxed text-ink-3 sm:px-8">
-        {t("Все книги — общественное достояние: авторы и переводчики умерли больше 70 лет назад, книги изданы до 1931 года. Русская классика — из открытого корпуса русской прозы, английские издания — Standard Ebooks (CC0). Аудиокниги озвучены RHVoice.")}
+        {t("Все книги — общественное достояние: авторы и переводчики умерли больше 70 лет назад, книги изданы до 1931 года. Русская классика — из открытого корпуса русской прозы, английские издания — Standard Ebooks (CC0).")}
       </p>
     </div>
   );

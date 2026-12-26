@@ -208,7 +208,7 @@ function ContinueItem({ book, progress, index }: { book: BookRecord; progress?: 
 function Welcome() {
   const { inputs, openFiles, openFolder } = useImportPicker();
   const style = toneVars(null);
-  const picks = ["vystrel-audio", "anna-karenina", "pikovaya-dama", "viy-audio", "time-machine", "otcy-i-deti"]
+  const picks = ["anna-karenina", "pikovaya-dama", "mertvye-dushi", "time-machine", "otcy-i-deti", "sherlock-holmes"]
     .map((id) => STORE_ITEMS.find((i) => i.id === id)!)
     .filter(Boolean);
   return (

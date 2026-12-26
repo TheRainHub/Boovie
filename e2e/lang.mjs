@@ -85,7 +85,7 @@ for (const [locale, want] of [['en-US', 'en'], ['de-DE', 'en'], ['ru-RU', 'ru'],
 // One library for both: a book taken in Russian is on the English shelf.
 {
   const v = await visit('ru-RU', '/store/');
-  await v.page.getByRole('tab', { name: 'Электронные', exact: true }).click();
+  await v.page.getByRole('tab', { name: 'Топ', exact: true }).click();
   await v.page.getByLabel('Поиск по каталогу').fill('Пиковая дама');
   await v.page.locator('main button', { hasText: 'Пиковая дама' }).first().click();
   await v.page.getByRole('dialog').getByRole('button', { name: 'Скачать в библиотеку' }).click();

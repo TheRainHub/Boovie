@@ -44,7 +44,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 const dlg = () => page.getByRole('dialog');
 
 await page.goto(BASE + '/store/');
-await page.getByRole('tab', { name: 'Электронные', exact: true }).click();
+await page.getByRole('tab', { name: 'Топ', exact: true }).click();
 await page.getByLabel('Поиск по каталогу').fill('Пиковая дама');
 await page.locator('main button', { hasText: 'Пиковая дама' }).first().click();
 await dlg().getByRole('button', { name: 'Скачать в библиотеку' }).click();
