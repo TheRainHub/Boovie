@@ -72,4 +72,6 @@ npx tsx scripts/content/hound/publish.ts "$SRC/hound" /path/to/ffmpeg 01 02
 ```
 
 `publish.ts` writes the FB2, the MP3s, the timing file that lets the reader mark the phrase being read, and both
-entries of `catalog.generated.json`. Run it again after `generate_catalog.py`, which knows nothing of them.
+entries of `catalog.generated.json`. Run it again after `generate_catalog.py`, which knows only the text: the book is in
+the store as a plain FB2 of all 15 chapters until the recording is ready. Publish the recording with all 15 chapters:
+with fewer, the FB2 is cut to the chapters given.

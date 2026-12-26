@@ -4,7 +4,7 @@ Usage: python3 -I extract_works.py <russian-novels-corpus-dir> <standard-ebooks-
 
 Russian texts come from the JoannaBy/RussianNovels corpus (19th-century authors only, public domain).
 English texts come from Standard Ebooks source repositories (CC0).
-Translations made for Boowie are in translated/ next to this script.
+Translations made for Boowie are in translated/ and hound/ next to this script.
 """
 
 import json
@@ -561,14 +561,17 @@ def se_work(repo: Path, wid: str) -> dict:
 
 
 def translated_works() -> list[dict]:
-    """translated/<id>.txt: «# » starts a chapter, paragraphs are apart by blank lines, {X} marks the speaker (for a
-    narration by role) and is not shown."""
+    """«# » starts a chapter, paragraphs are apart by blank lines. The marks for a narration by role are not shown:
+    {X} is the speaker, and of {{shown|spoken}} the first part stays."""
+    here = Path(__file__).parent
     works = []
-    for wid, title, author in [
-        ("skandal-v-bogemii", "Скандал в Богемии", "Артур Конан Дойл"),
-        ("dary-volhvov", "Дары волхвов", "О. Генри"),
+    for wid, title, author, files in [
+        ("skandal-v-bogemii", "Скандал в Богемии", "Артур Конан Дойл", [here / "translated/skandal-v-bogemii.txt"]),
+        ("dary-volhvov", "Дары волхвов", "О. Генри", [here / "translated/dary-volhvov.txt"]),
+        ("sobaka-baskerviley", "Собака Баскервилей", "Артур Конан Дойл", sorted((here / "hound").glob("[0-9][0-9].txt"))),
     ]:
-        text = (Path(__file__).parent / "translated" / f"{wid}.txt").read_text(encoding="utf-8")
+        text = "\n\n".join(f.read_text(encoding="utf-8").strip() for f in files)
+        text = re.sub(r"\{\{(.*?)\|.*?\}\}", r"\1", text)
         chapters = []
         for block in re.split(r"\n\s*\n", text.strip()):
             if block.startswith("# "):

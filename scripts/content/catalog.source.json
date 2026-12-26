@@ -30,6 +30,15 @@
       "synopsisEn": "Yalta, the seafront, a white Pomeranian and a holiday acquaintance that Gurov at first takes for one more light affair. But going back to Moscow ends nothing. Four short chapters — and one of the truest stories about a love that came too late. In Russian."
     },
     {
+      "id": "sobaka-baskerviley", "work": "sobaka-baskerviley", "kind": "ebook", "format": "fb2",
+      "title": "Собака Баскервилей", "author": "Артур Конан Дойл", "year": 1902, "language": "ru",
+      "titleEn": "The Hound of the Baskervilles", "authorEn": "Arthur Conan Doyle", "translator": "Boowie (ИИ-перевод)", "ai": true,
+      "categories": ["detective"], "rating": 4.8, "rank": 2, "addedAt": "2026-12-26",
+      "cover": { "art": "arthur-conan-doyle_the-hound-of-the-baskervilles", "focus": 0.45, "credit": "Каспар Давид Фридрих, «Пейзаж Исполиновых гор с поднимающимся туманом», 1820", "creditEn": "Caspar David Friedrich, “Riesengebirge Landscape with Rising Fog”, 1820" },
+      "synopsis": "Над родом Баскервилей тяготеет легенда о дьявольской собаке, и вот сэр Чарльз умирает у болот с ужасом на лице. Самое знаменитое дело Шерлока Холмса в новом переводе, который сделал для Boowie искусственный интеллект.",
+      "synopsisEn": "A legend of a hellish hound hangs over the Baskerville family, and now Sir Charles dies by the moor with terror on his face. The most famous case of Sherlock Holmes, in a new AI translation made for Boowie. In Russian."
+    },
+    {
       "id": "skandal-v-bogemii", "work": "skandal-v-bogemii", "kind": "ebook", "format": "fb2",
       "title": "Скандал в Богемии", "author": "Артур Конан Дойл", "year": 1891, "language": "ru",
       "titleEn": "A Scandal in Bohemia", "authorEn": "Arthur Conan Doyle", "translator": "Boowie (ИИ-перевод)", "ai": true,

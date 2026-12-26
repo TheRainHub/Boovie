@@ -79,6 +79,41 @@
    "fileSize": 171533
   },
   {
+   "id": "sobaka-baskerviley",
+   "kind": "ebook",
+   "format": "fb2",
+   "title": "Собака Баскервилей",
+   "author": "Артур Конан Дойл",
+   "year": 1902,
+   "language": "ru",
+   "titleEn": "The Hound of the Baskervilles",
+   "authorEn": "Arthur Conan Doyle",
+   "translator": "Boowie (ИИ-перевод)",
+   "ai": true,
+   "categories": [
+    "detective"
+   ],
+   "rating": 4.8,
+   "rank": 2,
+   "addedAt": "2026-12-26",
+   "synopsis": "Над родом Баскервилей тяготеет легенда о дьявольской собаке, и вот сэр Чарльз умирает у болот с ужасом на лице. Самое знаменитое дело Шерлока Холмса в новом переводе, который сделал для Boowie искусственный интеллект.",
+   "synopsisEn": "A legend of a hellish hound hangs over the Baskerville family, and now Sir Charles dies by the moor with terror on his face. The most famous case of Sherlock Holmes, in a new AI translation made for Boowie. In Russian.",
+   "coverUrl": "/store/covers/sobaka-baskerviley.jpg",
+   "coverCredit": "Каспар Давид Фридрих, «Пейзаж Исполиновых гор с поднимающимся туманом», 1820",
+   "coverCreditEn": "Caspar David Friedrich, “Riesengebirge Landscape with Rising Fog”, 1820",
+   "formatLabel": "FB2",
+   "files": [
+    {
+     "url": "/store/books/sobaka-baskerviley.fb2",
+     "name": "sobaka-baskerviley.fb2",
+     "size": 624393
+    }
+   ],
+   "chapterCount": 15,
+   "pages": 152,
+   "fileSize": 624393
+  },
+  {
    "id": "skandal-v-bogemii",
    "kind": "ebook",
    "format": "fb2",
