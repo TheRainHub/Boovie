@@ -24,8 +24,8 @@ const SITE_URL = (
 const EN = SITE_LANG === "en";
 const TITLE = EN ? "Boowie — books and audiobooks" : "Boowie — книги и аудиокниги"; // i18n-ignore
 const DESCRIPTION = EN
-  ? "A reader for PDF, FB2 and EPUB and a player for MP3 and M4B audiobooks. Books live on your phone and open offline, and the store has free classics."
-  : /* i18n-ignore */ "Читалка PDF, FB2 и EPUB и плеер аудиокниг MP3 и M4B. Книги хранятся в телефоне и открываются без интернета, а в магазине ждёт бесплатная классика.";
+  ? "A reader for PDF, FB2 and EPUB and a player for MP3 and M4B audiobooks. Books live on your phone and open offline."
+  : /* i18n-ignore */ "Читалка PDF, FB2 и EPUB и плеер аудиокниг MP3 и M4B. Книги хранятся в телефоне и открываются без интернета.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(`${SITE_URL}${BASE_PATH}/`),

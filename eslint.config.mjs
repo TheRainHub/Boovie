@@ -14,6 +14,11 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Vendored pdf.js worker, copied by postinstall.
     "public/pdf.worker.min.mjs",
+    // Compiled workers and Capacitor copies of the export.
+    "public/ambient-worker.js",
+    "android/**/build/**",
+    "android/app/src/main/assets/**",
+    ".site-ru/**",
   ]),
 ]);
 

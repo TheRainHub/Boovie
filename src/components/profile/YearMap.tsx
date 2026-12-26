@@ -122,6 +122,18 @@ function Month({ year, month, today, picked, onPick, shade }: {
               key={day}
               type="button"
               disabled={future}
+              tabIndex={day === (picked ?? (today.startsWith(year + "-") ? today : year + "-12-31")) ? 0 : -1}
+              onKeyDown={(e) => {
+                const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+                if (!delta) return;
+                e.preventDefault();
+                const key = dayKey(new Date(year, month, i + 1 + delta, 12));
+                const target = e.currentTarget.closest("section")?.querySelector<HTMLButtonElement>('[data-day="' + key + '"]');
+                if (target && !target.disabled) {
+                  onPick(key);
+                  target.focus();
+                }
+              }}
               aria-label={dateLabel(day, { day: "numeric", month: "long" })}
               aria-pressed={picked === day}
               data-day={day}

@@ -1,16 +1,18 @@
 "use client";
 
-import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, List, Type } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, List, LocateFixed, Pause, Play, Type } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useImperativeHandle, type Ref, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn, IconButton, Slider, Spinner } from "@/components/ui/primitives";
 import { toast } from "@/components/ui/Toaster";
 import { useFileUrl, useProgress, type ChapterMeta } from "@/lib/library/hooks";
 import { addBookmark, getChapter, getChapters, journalPosition, markChaptersComplete, removeBookmark, textPercentage, updateProgress } from "@/lib/library/repository";
+import { openAudioBook, pause as pauseVoice, play as playVoice, unlockAudio, usePlayer } from "@/lib/audio/player";
 import { playPageFlip, rustleSpeed, rustleStart, rustleStop } from "@/lib/audio/pageSound";
 import { useCoverTone } from "@/lib/covers/tone";
 import { constrain, curlFrame, type Pt } from "@/lib/reader/curl";
 import { FONT_STACKS, PAPERS, useReaderPrefs } from "@/lib/reader/prefs";
-import { paintQuotes, rangeOffsets } from "@/lib/reader/quotes";
+import { paintQuotes, rangeOffsets, textRange } from "@/lib/reader/quotes";
+import { charAt, cueAt, cueFrom, useTiming, type Cue } from "@/lib/reader/timing";
 import { recordFinish, recordPage } from "@/lib/stats/activity";
 import { useReadingTime } from "@/lib/stats/useReadingTime";
 import { getFileUrl } from "@/lib/storage/blobStore";
@@ -48,12 +50,21 @@ const FOOT = 40; // running footer height
  * (chapter index + fraction of the chapter) on every page turn.
  */
 export function TextReader({
-  book, chapters, initialChapter, initialFraction, toggle,
+  book, chapters, initialChapter, initialFraction, initialOffset, found, audioBook, toggle, flushRef, voiceTimeRef,
 }: {
+  /** The book's audio edition: with a timing it is read along (the passage heard is marked, the pages follow). */
+  audioBook?: BookRecord | null;
+  /** Open at this character of the chapter instead of the fraction. */
+  initialOffset?: number;
+  /** The audio time of the open page (null without a timing). */
+  voiceTimeRef?: Ref<() => number | null>;
+  flushRef?: Ref<() => Promise<void>>;
   book: BookRecord;
   chapters: ChapterMeta[];
   initialChapter: number;
   initialFraction: number;
+  /** Open at this passage of the initial chapter (the library's search), marked; the saved place stays until a page is turned. */
+  found?: { start: number; end: number };
   toggle?: ReactNode;
 }) {
   const prefs = useReaderPrefs();
@@ -80,6 +91,11 @@ export function TextReader({
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const fractionRef = useRef(initialFraction);
+  // The character the page is held at (while the voice leads, or opened at an exact place); null: the fraction.
+  const offsetRef = useRef<number | null>(found?.start ?? initialOffset ?? null);
+  // Only looking at a found passage: nothing is saved yet. Where the scroll stood then.
+  const peeking = useRef(!!found);
+  const peekTop = useRef(0);
   const anchorRef = useRef<string | null>(null);
   const pointer = useRef<{ x: number; y: number; t: number; swiped: boolean } | null>(null);
 
@@ -138,6 +154,19 @@ export function TextReader({
     return () => ro.disconnect();
   }, []);
 
+  /** Where a character of the chapter is on the screen, relative to the text's own box. */
+  const charBox = useCallback((at: number): DOMRect | null => {
+    const el = content.current;
+    const rect = el && textRange(el, at, Math.min(at + 8, el.textContent?.length ?? 0))?.getClientRects()[0];
+    if (!el || !rect) return null;
+    const box = el.getBoundingClientRect();
+    return new DOMRect(rect.left - box.left, rect.top - box.top, rect.width, rect.height);
+  }, []);
+  const pageOfChar = useCallback((at: number): number | null => {
+    const box = charBox(at);
+    return box ? Math.max(0, Math.floor((box.left + 1) / stride)) : null;
+  }, [charBox, stride]);
+
   const measure = useCallback(() => {
     const el = content.current;
     if (!el || !size.w) return;
@@ -149,7 +178,7 @@ export function TextReader({
         const a = el.querySelector(`[data-id="${CSS.escape(anchorRef.current)}"]`) as HTMLElement | null;
         if (a) target = Math.floor(a.offsetLeft / stride);
         anchorRef.current = null;
-      }
+      } else if (offsetRef.current !== null) target = pageOfChar(offsetRef.current) ?? target;
       setPage(Math.max(0, Math.min(total - 1, target)));
     } else {
       const sc = viewport.current!;
@@ -158,10 +187,14 @@ export function TextReader({
         const a = el.querySelector(`[data-id="${CSS.escape(anchorRef.current)}"]`) as HTMLElement | null;
         if (a) sc.scrollTop = a.offsetTop;
         anchorRef.current = null;
-      } else sc.scrollTop = fractionRef.current * max;
+      } else {
+        const box = offsetRef.current !== null ? charBox(offsetRef.current) : null;
+        sc.scrollTop = box ? Math.max(0, box.top - 24) : fractionRef.current * max;
+      }
+      peekTop.current = sc.scrollTop;
       setScrollFrac(max > 0 ? sc.scrollTop / max : 0);
     }
-  }, [gutter, paged, size.w, stride]);
+  }, [charBox, gutter, pageOfChar, paged, size.w, stride]);
 
   // Re-paginate when content, typography or viewport change; resolve stored images.
   useLayoutEffect(() => {
@@ -190,6 +223,7 @@ export function TextReader({
   useEffect(() => {
     if (html === null) return;
     fractionRef.current = paged ? (pages > 1 ? page / (pages - 1) : 0) : scrollFrac;
+    if (peeking.current) return;
     const timer = setTimeout(() => {
       const pct = textPercentage(chapters, chapterIndex, fractionRef.current);
       void updateProgress(book.id, { currentChapterIndex: chapterIndex, scrollOffsetOrPage: fractionRef.current, percentage: pct });
@@ -203,17 +237,18 @@ export function TextReader({
   }, [book.id, chapterIndex, chapters, fraction, html, page, pages, paged, scrollFrac]);
 
   // Leaving the app right after a page turn must not lose it: save at once when the page is hidden.
-  const saveNow = useRef<() => void>(() => undefined);
+  const saveNow = useRef<() => Promise<void>>(async () => undefined);
+  useImperativeHandle(flushRef, () => () => saveNow.current(), []);
   useEffect(() => {
-    saveNow.current = () => {
-      if (html === null) return;
+    saveNow.current = async () => {
+      if (html === null || peeking.current) return;
       const pos = { currentChapterIndex: chapterIndex, scrollOffsetOrPage: fractionRef.current, percentage: textPercentage(chapters, chapterIndex, fractionRef.current) };
       journalPosition(book.id, pos);
-      void updateProgress(book.id, pos);
+      await updateProgress(book.id, pos);
     };
   });
   useEffect(() => {
-    const onHide = () => document.visibilityState === "hidden" && saveNow.current();
+    const onHide = () => { if (document.hidden) void saveNow.current(); };
     const onPageHide = () => saveNow.current();
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("pagehide", onPageHide);
@@ -223,13 +258,35 @@ export function TextReader({
     };
   }, []);
 
+  // ── Read-along: the audio edition heard over the text (lib/reader/timing.ts) ─────────────────────────────────
+  const timing = useTiming(audioBook);
+  const audioId = timing ? audioBook?.id : undefined;
+  const speaking = usePlayer((s) => !!audioId && s.bookId === audioId && s.isPlaying);
+  const [voiceUsed, setVoiceUsed] = useState(false);
+  // The pages go with the voice until the reader turns one; they join again on the voice's page, or by the button.
+  // Opened at a found passage they stay there, whatever is playing.
+  const [following, setFollowing] = useState(!found);
+  const letGo = useCallback(() => {
+    offsetRef.current = null;
+    peeking.current = false;
+    setFollowing(false);
+  }, []);
+  /** The voice leads: where it is, is the reader's place. */
+  const follow = () => {
+    peeking.current = false;
+    setFollowing(true);
+  };
+  const cueIndex = usePlayer((s) => (timing && s.bookId === audioId && (s.isPlaying || voiceUsed) ? cueAt(timing, s.position) : -1));
+  const cue = timing && cueIndex >= 0 ? timing.cues[cueIndex] : undefined;
+
   // ── Navigation ────────────────────────────────────────────────────────────────────
   const goChapter = useCallback((index: number, frac = 0, anchor?: string) => {
     if (index < 0 || index >= chapters.length) return;
+    letGo();
     if (index > chapterIndex) void markChaptersComplete(book.id, [chapterIndex]);
     setHtml(null);
     void loadChapter(index, frac, anchor);
-  }, [book.id, chapterIndex, chapters.length, loadChapter]);
+  }, [book.id, chapterIndex, chapters.length, letGo, loadChapter]);
 
   /** The next page at once (or the next chapter, or the end of the book). */
   const advance = useCallback((keepHud = false) => {
@@ -338,8 +395,9 @@ export function TextReader({
     if (prefs.pageSound) playPageFlip(strength);
   };
 
-  /** A tap, a key or a swipe: the page goes over by itself. */
-  const turnPage = (dir: 1 | -1) => {
+  /** A tap, a key or a swipe: the page goes over by itself. `voice`: the narration has reached the next page. */
+  const turnPage = (dir: 1 | -1, voice = false) => {
+    if (!voice) letGo();
     if (curl.current) {
       // One turn at a time: the next one follows this one.
       queued.current = dir;
@@ -347,12 +405,12 @@ export function TextReader({
     }
     if (!curlOn || !beginTurn(dir, "bottom")) {
       const moved = dir === 1 ? paged && (page < pages - 1 || chapterIndex < chapters.length - 1) : paged && (page > 0 || chapterIndex > 0);
-      if (moved) flipSound(0.7);
+      if (moved && !voice) flipSound(0.7);
       if (dir === 1) advance();
       else retreat();
       return;
     }
-    flipSound();
+    if (!voice) flipSound();
     setHud(false);
     const c = curl.current!;
     const lift = c.H * 0.12;
@@ -394,6 +452,7 @@ export function TextReader({
         return;
       }
       d.on = true;
+      letGo();
       setHud(false);
       if (pointer.current) pointer.current.swiped = true;
       try {
@@ -449,6 +508,95 @@ export function TextReader({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [tocOpen, typoOpen, soundOpen, openQuote]);
+
+  /** The passage the open page begins with (or the one running over it whole). */
+  const pageCue = (): Cue | undefined => {
+    if (!timing || html === null) return undefined;
+    const top = (viewport.current?.scrollTop ?? 0) - 8;
+    const before = (c: Cue) => (paged ? (pageOfChar(c.start) ?? 0) < page : (charBox(c.start)?.top ?? 0) < top);
+    const own = timing.cues.filter((c) => c.chapter === chapterIndex);
+    let lo = 0;
+    let hi = own.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (before(own[mid])) lo = mid + 1;
+      else hi = mid;
+    }
+    const first = own[lo];
+    return first && (!paged || pageOfChar(first.start) === page) ? first : own[Math.max(0, lo - 1)];
+  };
+  /** The voice's character in this chapter, if it is on the open page. */
+  const voiceHere = (time: number): number | null => {
+    const c = timing?.cues[cueAt(timing, time)];
+    if (!c || c.chapter !== chapterIndex || html === null) return null;
+    const at = charAt(c, time);
+    if (paged) return pageOfChar(at) === page ? at : null;
+    const box = charBox(at);
+    const vp = viewport.current;
+    return box && vp && box.top >= vp.scrollTop - 8 && box.top <= vp.scrollTop + vp.clientHeight - size.top - size.bottom ? at : null;
+  };
+  const voiceTime = (): number | null => {
+    // Only looking at a found passage: the place is the saved one.
+    if (peeking.current) return null;
+    const s = usePlayer.getState();
+    if (audioId && s.bookId === audioId && voiceHere(s.position) !== null) return s.position;
+    return pageCue()?.from ?? null;
+  };
+  const listenFrom = async (c: Cue | undefined) => {
+    if (!audioId || !c) return;
+    unlockAudio();
+    setVoiceUsed(true);
+    follow();
+    await openAudioBook(audioId, { time: c.from, autoplay: true });
+  };
+  const toggleVoice = () => {
+    const s = usePlayer.getState();
+    if (speaking) return pauseVoice();
+    if (audioId && s.bookId === audioId && voiceHere(s.position) !== null) {
+      setVoiceUsed(true);
+      follow();
+      return void playVoice();
+    }
+    void listenFrom(pageCue());
+  };
+  /** Bring the voice's place onto the screen. */
+  const goToVoice = (time: number) => {
+    const c = timing?.cues[cueAt(timing, time)];
+    if (!c) return;
+    const at = charAt(c, time);
+    if (c.chapter !== chapterIndex) {
+      goChapter(c.chapter, 0);
+      offsetRef.current = at;
+      follow();
+      return;
+    }
+    offsetRef.current = at;
+    follow();
+    if (paged) {
+      const p = pageOfChar(at);
+      if (p === null || p === page) return;
+      if (p === page + 1 && speaking) turnPage(1, true);
+      else setPage(Math.min(pages - 1, p));
+    } else {
+      const box = charBox(at);
+      const vp = viewport.current;
+      if (box && vp) vp.scrollTo({ top: Math.max(0, box.top - vp.clientHeight * 0.25), behavior: "smooth" });
+    }
+  };
+  const onVoice = () => {
+    const s = usePlayer.getState();
+    if (!speaking || s.bookId !== audioId || html === null || curl.current || hold.current?.on) return;
+    if (voiceHere(s.position) !== null) {
+      if (!following) setFollowing(true);
+    } else if (following) goToVoice(s.position);
+  };
+  // The player's updates reach the latest functions without subscribing again on every render.
+  const voice = useRef({ onVoice, voiceTime });
+  useEffect(() => {
+    voice.current = { onVoice, voiceTime };
+  });
+  useImperativeHandle(voiceTimeRef, () => () => voice.current.voiceTime(), []);
+  useEffect(() => (audioId ? usePlayer.subscribe(() => voice.current.onVoice()) : undefined), [audioId]);
 
   const followLink = useCallback(async (target: string) => {
     // EPUB: "ch:N#frag"; FB2 notes: "#noteId" (search all chapters for the anchor).
@@ -572,6 +720,25 @@ export function TextReader({
     if (underContent.current) paintQuotes(underContent.current, JSON.parse(spotsKey));
     if (quoteTarget.current && showQuote(quoteTarget.current)) quoteTarget.current = null;
   }, [html, paged, curlOn, spotsKey, showQuote]);
+  // The found passage, marked without touching the text (CSS Custom Highlight API; older engines go without).
+  // After the quotes above, which split the text's nodes.
+  const foundStart = found && chapterIndex === initialChapter ? found.start : undefined;
+  const foundEnd = found?.end;
+  useLayoutEffect(() => {
+    if (typeof Highlight === "undefined" || !CSS.highlights || html === null || !content.current || foundStart === undefined || foundEnd === undefined) return;
+    const range = textRange(content.current, foundStart, foundEnd);
+    if (range) CSS.highlights.set("found", new Highlight(range));
+    return () => void CSS.highlights.delete("found");
+  }, [foundEnd, foundStart, html, paged, spotsKey]);
+  // The passage being heard, marked without touching the text (CSS Custom Highlight API; older engines go without).
+  // After the quotes above, which split the text's nodes.
+  useLayoutEffect(() => {
+    if (typeof Highlight === "undefined" || !CSS.highlights) return;
+    const range = cue && cue.chapter === chapterIndex && html !== null && content.current ? textRange(content.current, cue.start, cue.end) : null;
+    if (range) CSS.highlights.set("voice", new Highlight(range));
+    else CSS.highlights.delete("voice");
+    return () => void CSS.highlights.delete("voice");
+  }, [chapterIndex, cue, html, paged, spotsKey]);
   // Sharing a passage as a picture: the repost sheet, made on the device and kept nowhere.
   const tone = useCoverTone(book.coverFileId, book.coverUrl);
   const coverSrc = useFileUrl(book.coverFileId, book.coverUrl);
@@ -618,6 +785,7 @@ export function TextReader({
 
   const openBookmark = (b: BookmarkRecord) => {
     setTocOpen(false);
+    letGo();
     if (b.quote) {
       if (b.chapterIndex === chapterIndex && showQuote(b.id)) return;
       quoteTarget.current = b.id;
@@ -666,6 +834,8 @@ export function TextReader({
         onScroll={!paged ? (e) => {
           const sc = e.currentTarget;
           const max = sc.scrollHeight - sc.clientHeight;
+          // Reading on from a found passage: from here on it is the reader's place.
+          if (peeking.current && Math.abs(sc.scrollTop - peekTop.current) > sc.clientHeight * 0.6) letGo();
           setScrollFrac(max > 0 ? sc.scrollTop / max : 0);
           // A jump of more than two screens is the reader restoring a position, not reading.
           if (readMark.current < 0 || sc.scrollTop - readMark.current > sc.clientHeight * 2) readMark.current = sc.scrollTop;
@@ -740,6 +910,24 @@ export function TextReader({
         <span>{paged ? `${page + 1} / ${pages}` : `${Math.round(scrollFrac * 100)}%`}</span>
         <span>{Math.round(percent)}%</span>
       </div>
+      {timing && html !== null && (
+        <div
+          className="pointer-events-none absolute inset-x-0 z-20 flex justify-center transition-[bottom] duration-200"
+          style={{ bottom: hud ? "calc(var(--sab) + 116px)" : "calc(var(--sab) + 2px)" }}
+        >
+          <div className="pointer-events-auto flex h-9 items-center overflow-hidden rounded-full text-[13px] font-semibold" style={{ background: paper.bg, color: paper.heading, border: `1px solid ${paper.rule}` }}>
+            <button type="button" onClick={toggleVoice} aria-label={speaking ? t("Пауза") : t("Слушать с этой страницы")} className="flex h-full items-center gap-1.5 px-3.5 active:opacity-60">
+              {speaking ? <Pause size={14} fill="currentColor" strokeWidth={0} /> : <Play size={14} fill="currentColor" strokeWidth={0} />}
+              <span data-voice-name>{speaking && cue ? timing.who[cue.who] ?? t("Пауза") : t("Слушать")}</span>
+            </button>
+            {speaking && !following && (
+              <button type="button" onClick={() => goToVoice(usePlayer.getState().position)} className="flex h-full items-center gap-1.5 pl-2.5 pr-3.5 active:opacity-60" style={{ borderLeft: `1px solid ${paper.rule}`, color: paper.accent }}>
+                <LocateFixed size={14} strokeWidth={2.4} /> {t("К голосу")}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       {curlOn && <CurlFlap boxRef={curlBoxRef} flapRef={curlFlapRef} shadeRef={curlShadeRef} paper={paper} />}
 
       <ReaderChrome
@@ -773,9 +961,10 @@ export function TextReader({
               </IconButton>
             </div>
             {paged ? (
-              pages > 1 && <Slider label={t("Страница главы")} min={0} max={pages - 1} step={1} value={page} onChange={(v) => setPage(Math.round(v))} />
+              pages > 1 && <Slider label={t("Страница главы")} min={0} max={pages - 1} step={1} value={page} onChange={(v) => { letGo(); setPage(Math.round(v)); }} />
             ) : (
               <Slider label={t("Позиция в главе")} value={scrollFrac} onChange={(v) => {
+                letGo();
                 const sc = viewport.current;
                 if (sc) sc.scrollTop = v * (sc.scrollHeight - sc.clientHeight);
               }} />
@@ -805,6 +994,12 @@ export function TextReader({
           paper={paper}
           onSave={() => void saveQuote()}
           onShare={() => share(quoteSel.text)}
+          onListen={timing ? () => {
+            const own = timing.cues.filter((c) => c.chapter === chapterIndex && c.end > quoteSel.start)[0];
+            setQuoteSel(null);
+            window.getSelection()?.removeAllRanges();
+            void listenFrom(own ?? cueFrom(timing, chapterIndex, quoteSel.start));
+          } : undefined}
           onParagraph={quoteSel.partial ? selectParagraph : undefined}
           onClose={() => {
             setQuoteSel(null);

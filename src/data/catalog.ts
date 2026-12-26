@@ -1,6 +1,6 @@
 import { withBase } from "@/lib/basePath";
 import { getLang, t } from "@/lib/i18n";
-import data from "./catalog.generated.json";
+import data from "@/data/catalog.generated.json";
 
 export type CategoryId = "classics" | "scifi" | "detective" | "adventure" | "science" | "design" | "psychology" | "tech" | "bio";
 
@@ -39,6 +39,10 @@ export interface StoreItem {
   rank: number;
   addedAt: string;
   companion?: string;
+  /** Audiobook: what passage of the companion text is heard when (lib/reader/timing.ts). */
+  timing?: StoreFile;
+  /** Translated (text) or narrated (audio) for Boowie by a neural network, and said to be. */
+  ai?: boolean;
   synopsis: string;
   coverUrl: string;
   /** Painting the cover is made from: «Painter, «Title», year». */
@@ -62,6 +66,7 @@ export const STORE_ITEMS = (data.items as StoreItem[]).map((i) => ({
   ...i,
   coverUrl: withBase(i.coverUrl),
   files: i.files.map((f) => ({ ...f, url: withBase(f.url) })),
+  ...(i.timing ? { timing: { ...i.timing, url: withBase(i.timing.url) } } : {}),
 }));
 
 const english = () => getLang() === "en";

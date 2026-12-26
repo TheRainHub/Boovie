@@ -1,5 +1,7 @@
 "use client";
 
+import { PLAY_BUILD } from "@/lib/distribution";
+
 import { BookOpen, Download, Headphones, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { LibrarrShelf } from "@/components/integrations/LibrarrShelf";
@@ -7,6 +9,7 @@ import { TopNav } from "@/components/shell/TopNav";
 import { BookCover } from "@/components/ui/BookCover";
 import { ChipTabs, cn, SectionTitle } from "@/components/ui/primitives";
 import { authorOf, categoryName, searchText, STORE_ITEMS, storeItem, type CategoryId, type StoreItem } from "@/data/catalog";
+import { stopPreview } from "@/lib/audio/preview";
 import { useToned } from "@/lib/covers/tone";
 import { useLibrarr } from "@/lib/integrations/librarr";
 import { formatDuration } from "@/lib/format";
@@ -24,20 +27,44 @@ const FRESH = 12;
 const norm = (s: string) => s.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim(); // i18n-ignore
 
 export function StoreView() {
+  if (PLAY_BUILD) return <main className="pt-[calc(var(--sat)+14px)]"><TopNav /><LibrarrShelf /></main>;
+  return <StoreCatalog />;
+}
+
+function StoreCatalog() {
   const [tab, setTab] = useState<Tab>("overview");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<StoreItem | null>(null);
   const { owned } = useStoreActions();
   const librarr = useLibrarr((s) => !!s.url);
 
-  // Deep link from the home screen: /store/?item=<id>
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("item");
-    const item = storeItem(id ?? undefined);
-    if (!item) return;
-    const t = setTimeout(() => setSelected(item), 0);
-    return () => clearTimeout(t);
+    const restore = () => {
+      stopPreview();
+      setSelected(storeItem(new URLSearchParams(location.search).get("item") ?? undefined) ?? null);
+    };
+    const timer = setTimeout(restore, 0);
+    window.addEventListener("popstate", restore);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("popstate", restore);
+      stopPreview();
+    };
   }, []);
+
+  const selectItem = (item: StoreItem | null) => {
+    stopPreview();
+    if (!item && history.state?.boowieSheet) {
+      history.back();
+      return;
+    }
+    const url = new URL(location.href);
+    if (item) url.searchParams.set("item", item.id);
+    else url.searchParams.delete("item");
+    if (item && !selected) history.pushState({ boowieSheet: true }, "", url);
+    else history.replaceState({ boowieSheet: !!history.state?.boowieSheet }, "", url);
+    setSelected(item);
+  };
 
   const q = norm(query.trim());
   const searching = q.length > 0;
@@ -96,22 +123,22 @@ export function StoreView() {
       {tab === "librarr" ? (
         <LibrarrShelf />
       ) : tab === "overview" && !searching ? (
-        <Overview onSelect={setSelected} owned={owned} onNew={() => setTab("new")} />
+        <Overview onSelect={selectItem} owned={owned} onNew={() => setTab("new")} />
       ) : tab === "top" ? (
-        <TopChart items={list} onSelect={setSelected} className="mt-4 px-5 sm:px-8 md:grid md:grid-cols-2 md:gap-x-10" />
+        <TopChart items={list} onSelect={selectItem} className="mt-4 px-5 sm:px-8 md:grid md:grid-cols-2 md:gap-x-10" />
       ) : (
         <section className="px-5 pt-5 sm:px-8">
           {searching && <SectionTitle title={t("Найдено")} action={list.length} />}
           {list.length === 0 && <p className="py-12 text-center text-[16px] text-ink-2">{t("Ничего не найдено")}</p>}
           <div className="mt-3 grid grid-cols-3 items-start gap-x-3 gap-y-6 sm:grid-cols-4 sm:gap-x-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
             {list.map((i, n) => (
-              <StoreCard key={i.id} item={i} owned={owned?.has(i.id)} onOpen={() => setSelected(i)} index={n} />
+              <StoreCard key={i.id} item={i} owned={owned?.has(i.id)} onOpen={() => selectItem(i)} index={n} />
             ))}
           </div>
         </section>
       )}
 
-      <BookDetailsSheet item={selected} onClose={() => setSelected(null)} onSelect={setSelected} />
+      <BookDetailsSheet item={selected} onClose={() => selectItem(null)} onSelect={selectItem} />
     </main>
   );
 }
@@ -170,12 +197,12 @@ function FeaturedCard({ item, owned, onOpen }: { item: StoreItem; owned?: boolea
       type="button"
       onClick={onOpen}
       aria-label={`${audio ? t("Аудиокнига недели") : t("Выбор редакции")}: ${item.title}`}
-      className="relative isolate flex h-[212px] w-[86%] shrink-0 snap-start items-center gap-4 overflow-hidden rounded-[24px] px-5 text-left text-t-ink active:opacity-90 sm:h-[240px] sm:w-[62%] md:w-[47%] xl:w-[32.4%]"
+      className="relative isolate flex min-h-[212px] w-[92%] shrink-0 snap-start items-center gap-2 overflow-hidden rounded-[24px] px-3 py-4 min-[420px]:w-[86%] min-[420px]:gap-4 min-[420px]:px-5 text-left text-t-ink active:opacity-90 sm:h-[240px] sm:w-[62%] md:w-[47%] xl:w-[32.4%]"
       style={{ ...style, background: "var(--t-bg)" } as CSSProperties}
     >
       <div className="min-w-0 flex-1">
         <div className="text-[13px] font-semibold text-t-ink-2">{audio ? t("Аудиокнига недели") : t("Выбор редакции")}</div>
-        <div className="display mt-1.5 line-clamp-3 text-[25px]">{item.title}</div>
+        <div className="display mt-1.5 text-[clamp(18px,5.2vw,25px)] [overflow-wrap:anywhere]">{item.title}</div>
         <div className="mt-1 truncate text-[14px] font-medium text-t-ink-2">
           {authorOf(item)} · {audio && item.duration ? formatDuration(item.duration) : item.formatLabel}
         </div>
@@ -184,7 +211,7 @@ function FeaturedCard({ item, owned, onOpen }: { item: StoreItem; owned?: boolea
           {owned ? (audio ? t("Слушать") : t("Читать")) : t("Скачать")}
         </span>
       </div>
-      <div className={cn("shrink-0 rotate-[3deg]", audio ? "w-[128px]" : "w-[108px]")}>
+      <div className={cn("shrink-0 rotate-[3deg]", audio ? "w-[34%] max-w-[128px]" : "w-[30%] max-w-[108px]")}>
         <BookCover url={item.coverUrl} title={item.title} author={item.author} square={audio} sizes="sm" shadow={false} className="shadow-[0_18px_30px_-10px_var(--t-shadow)]" />
       </div>
     </button>

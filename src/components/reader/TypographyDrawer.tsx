@@ -69,7 +69,7 @@ export function TypographyDrawer({ open, onClose }: { open: boolean; onClose: ()
             })}
           </div>
         </Row>
-        <div className="grid grid-cols-2 gap-3 py-3">
+        <div className="grid grid-cols-1 gap-3 py-3 min-[520px]:grid-cols-2">
           <Segmented
             size="sm"
             layoutKey="typo-mode"

@@ -1,5 +1,7 @@
 "use client";
 
+import { PLAY_BUILD } from "@/lib/distribution";
+
 /** After import: make sure a book has a cover — generated offline right away, replaced by an online match when found. */
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -16,7 +18,7 @@ interface CoverPrefs {
 }
 
 export const useCoverPrefs = create<CoverPrefs>()(
-  persist((set) => ({ online: true, set: (online) => set({ online }) }), { name: "titan-cover-prefs", version: 1 }),
+  persist((set) => ({ online: false, set: (online) => set({ online }) }), { name: "titan-cover-prefs", version: 2, migrate: () => ({ online: false }) }),
 );
 
 /** Minimum match score to apply an online cover without asking. */
@@ -55,15 +57,16 @@ export async function ensureCover(bookId: string): Promise<void> {
     book = await db.books.get(bookId);
   }
   if (!book || book.coverSource !== "generated") return;
-  if (!useCoverPrefs.getState().online || (typeof navigator !== "undefined" && !navigator.onLine)) return;
+  if (PLAY_BUILD || !useCoverPrefs.getState().online || (typeof navigator !== "undefined" && !navigator.onLine)) return;
 
   const results = await searchCovers({ title: book.title, author: book.author, kind: square ? "audio" : "text" });
   for (const c of results.filter((r) => r.score >= AUTO_APPLY_SCORE).slice(0, 4)) {
+    if (!useCoverPrefs.getState().online) return;
     const blob = await downloadCover(c.full) ?? (await downloadCover(c.thumb));
     if (blob) {
       const current = await db.books.get(bookId);
       // The user may have picked a cover meanwhile.
-      if (current?.coverSource === "generated") await setBookCover(bookId, { blob }, "online");
+      if (useCoverPrefs.getState().online && current?.coverSource === "generated") await setBookCover(bookId, { blob }, "online");
       return;
     }
   }

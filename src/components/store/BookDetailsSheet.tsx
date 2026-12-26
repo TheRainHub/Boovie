@@ -33,7 +33,7 @@ export function BookDetailsSheet({ item, onClose, onSelect }: { item: StoreItem 
       handleClassName="bg-t-ink/30"
       backdrop={<CoverBackdrop url={item?.coverUrl} />}
     >
-      {item && <Details key={item.id} item={item} owned={owned?.has(item.id) ?? false} job={jobFor(item)} preview={preview} onDownload={() => void download(item)} onOpen={() => void open(item).then(close)} onSelect={onSelect} />}
+      {item && <Details key={item.id} item={item} owned={owned?.has(item.id) ?? false} job={jobFor(item)} preview={preview} onDownload={() => void download(item)} onOpen={() => void open(item)} onSelect={onSelect} />}
     </Sheet>
   );
 }
@@ -142,8 +142,10 @@ function Details({
           ))}
         </dl>
         <p className="mt-5 text-[13px] leading-relaxed text-t-ink-2">
-          {t("Общественное достояние.")} {item.language === "en" ? t("Текст — Standard Ebooks (CC0).") : t("Текст — открытый корпус русской прозы.")}
-          {audio ? ` ${t("Озвучено синтезатором речи RHVoice.")}` : ""}
+          {item.ai
+            ? t("Оригинал — общественное достояние. Перевод сделан нейросетью для Boowie.")
+            : `${t("Общественное достояние.")} ${item.language === "en" ? t("Текст — Standard Ebooks (CC0).") : t("Текст — открытый корпус русской прозы.")}`}
+          {audio ? ` ${item.ai ? t("Голоса синтезированы нейросетью Qwen3-TTS.") : t("Озвучено синтезатором речи RHVoice.")}` : ""}
           {creditOf(item) ? ` ${t("Обложка: {credit}.", { credit: creditOf(item)! })}` : ""}
         </p>
       </div>

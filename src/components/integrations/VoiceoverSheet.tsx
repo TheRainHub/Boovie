@@ -81,6 +81,7 @@ function Body({ book, onClose }: { book: BookRecord; onClose: () => void }) {
             ))}
           </dl>
           <p className="mt-3 text-[13.5px] leading-snug text-ink-2">
+            {t("При запуске текст книги будет отправлен в ElevenLabs. Используйте только тексты, которые вам разрешено передавать.")}{" "}
             {ELEVEN_MODELS[prefs.model].hint}.{" "}
             {left !== undefined ? t("На счёте {n} символов.", { n: nf.format(left) }) : ""}{" "}
             {resuming ? t("Озвученное в прошлый раз сохранено — оплачивать его снова не нужно.") : earlier ? t("Главы, озвученные раньше другим голосом, будут перезаписаны.") : ""}

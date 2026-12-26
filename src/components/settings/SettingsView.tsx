@@ -1,5 +1,9 @@
 "use client";
 
+import { PrivacyLinks } from "@/components/PrivacyLinks";
+
+import { PLAY_BUILD } from "@/lib/distribution";
+
 import { ChevronLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -74,7 +78,7 @@ function CloudGroup() {
   if (!signedIn || !filesEnabled) return null;
   return (
     <Group title={t("Облако")}>
-      <Row label={t("Свои файлы в облаке")} hint={t("Книги и аудиокниги, которые вы добавили сами, загружаются в аккаунт, чтобы скачать их на другом устройстве. Не по мобильной сети, где система это сообщает.")}>
+      <Row label={t("Свои файлы в облаке")} hint={t("При включении Boowie отправит добавленные книги, озвучку и обложки в Cloudflare R2, чтобы вы могли скачать их на других устройствах. Отключение не удаляет загруженные копии.")}>
         <Switch on={cloud.upload} onChange={(v) => { cloud.set(v); if (v) kickUploads(500); }} label={t("Загружать свои файлы в облако")} />
       </Row>
       {(up.title || usage) && (
@@ -156,7 +160,7 @@ export function SettingsView() {
         <div className="border-b border-line px-4 py-3.5">
           <div className="text-[16px] font-semibold">{t("Тема")}</div>
           <Segmented<ThemePreference>
-            className="mt-2.5 w-full"
+            className="mt-2.5 w-full max-[390px]:[&_button]:whitespace-normal max-[390px]:[&_button]:px-1 max-[390px]:[&_button]:text-[13px]"
             layoutKey="theme"
             value={theme.preference}
             onChange={(p) => theme.setPreference(p)}
@@ -167,9 +171,9 @@ export function SettingsView() {
             ]}
           />
         </div>
-        <Row label={t("Обложки из интернета")} hint={t("Для книг без обложки — поиск по названию в Apple Books, Google Books и Open Library")}>
+        {!PLAY_BUILD && <Row label={t("Обложки из интернета")} hint={t("Для книг без обложки название и фамилия автора будут автоматически отправляться в Apple Books, Google Books и Open Library.")}>
           <Switch on={covers.online} onChange={covers.set} label={t("Искать обложки в интернете")} />
-        </Row>
+        </Row>}
       </Group>
 
       <Group title={t("Сервисы")}>
@@ -231,21 +235,17 @@ export function SettingsView() {
         )}
       </Group>
 
-      <Group title={t("Установка на телефон")}>
-        {!where.native && (
-          <Row
+      {!where.native && <Group title={t("Установка на телефон")}>
+        <Row
             label={t("Экран «Домой»")}
             hint={installedApp ? t("Boowie уже открыт как приложение.") : t("Откройте Boowie как приложение: во весь экран, со своим значком и без интернета.")}
           >
             {!installedApp && <Button size="sm" variant="secondary" onClick={openInstallGuide}>{t("Как это сделать")}</Button>}
-          </Row>
-        )}
+        </Row>
         <Row label={t("Папки на iPhone")} hint={t("В «Файлах» удерживайте папку с аудиокнигой → «Сжать» и добавьте получившийся ZIP.")} />
-      </Group>
+      </Group>}
 
-      <p className="mt-7 px-1 text-[13.5px] leading-[1.55] text-ink-2">
-        {t("Все книги магазина — общественное достояние: авторы и переводчики умерли больше 70 лет назад, книги изданы до 1931 года. Русская классика взята из открытого корпуса RussianNovels, английские издания — из Standard Ebooks (CC0). Аудиокниги озвучены синтезатором речи RHVoice.")}
-      </p>
+      <PrivacyLinks />
     </main>
   );
 }

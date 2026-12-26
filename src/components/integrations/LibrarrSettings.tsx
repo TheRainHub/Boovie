@@ -23,7 +23,7 @@ export function LibrarrSettings() {
       lib.set({ url: base, apiKey: key.trim() });
       setKey("");
       setState({ loading: false, ok: res.total !== undefined ? t("В библиотеке {n}", { n: res.total }) : t("Подключено") });
-      toast(t("Librarr подключён — книги в «Магазине»"), "success");
+      toast(t("Сервер Librarr подключён"), "success");
     } catch (e) {
       setState({ loading: false, error: (e as Error).message });
     }
@@ -35,7 +35,7 @@ export function LibrarrSettings() {
         <div className="min-w-0">
           <div className="text-[16px] font-semibold">Librarr</div>
           <div className="mt-0.5 text-[13.5px] leading-snug text-ink-2">
-            {t("Ваша библиотека с сервера Librarr появится в «Магазине»: любую книгу можно скачать в Boowie. Нужен адрес по HTTPS и API_KEY сервера.")}
+            {t("Скачивайте книги из своей библиотеки Librarr. Укажите адрес сервера по HTTPS и его API_KEY.")}
           </div>
         </div>
         {connected && <span className="flex shrink-0 items-center gap-1 text-[13px] font-semibold text-ink-2"><Check size={15} /> {t("Подключено")}</span>}

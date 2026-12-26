@@ -1,7 +1,6 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { useEffect, useSyncExternalStore } from "react";
 import { usePlayer } from "../audio/player";
 import { getDB } from "../storage/db";
 import type { BookRecord, ProgressRecord } from "../storage/types";
@@ -32,48 +31,3 @@ export function useCurrentBook(): CurrentBook | null | undefined {
     return newest ? { book: newest, progress: await db.progress.get(newest.id) } : null;
   }, [playing]);
 }
-
-export type Activity = "home" | "listening" | "reading";
-
-/** First navigation word: what you are doing right now. */
-export function activityOf(current: CurrentBook | null | undefined): Activity {
-  if (!current) return "home";
-  return current.book.format === "audio" ? "listening" : "reading";
-}
-
-const LABEL_KEY = "boowie-activity-label";
-let lastLabel: string | null = null;
-
-function storedLabel(): Activity {
-  if (lastLabel === null) {
-    try {
-      lastLabel = localStorage.getItem(LABEL_KEY);
-    } catch {
-      /* no storage */
-    }
-  }
-  return lastLabel === "listening" || lastLabel === "reading" ? lastLabel : "home";
-}
-
-/**
- * `activityOf` for the navigation. Every page mounts its own navigation, and the current book takes a moment
- * to load: until then the word it showed last is kept (also across launches), so it doesn't flash «Главная».
- */
-export function useActivity(): Activity {
-  const current = useCurrentBook();
-  // The static export is prerendered without storage: the first client render must say what the HTML says.
-  const remembered = useSyncExternalStore(noSubscribe, storedLabel, (): Activity => "home");
-  const label = current === undefined ? remembered : activityOf(current);
-  useEffect(() => {
-    if (current === undefined || label === lastLabel) return;
-    lastLabel = label;
-    try {
-      localStorage.setItem(LABEL_KEY, label);
-    } catch {
-      /* no storage */
-    }
-  }, [current, label]);
-  return label;
-}
-
-const noSubscribe = () => () => {};

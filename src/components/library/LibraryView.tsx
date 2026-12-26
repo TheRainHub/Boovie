@@ -1,93 +1,129 @@
 "use client";
 
-import { AudioLines, BookOpen, FilePlus2, FolderPlus, Headphones, ImageIcon, LayoutGrid, Library, MoreHorizontal, PencilLine, Plus, Settings, Trash2 } from "lucide-react";
+import { PLAY_BUILD } from "@/lib/distribution";
+
+import { BookOpen, Check, FilePlus2, FolderPlus, LayoutGrid, Library, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { useShallow } from "zustand/react/shallow";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { VoiceoverSheet } from "@/components/integrations/VoiceoverSheet";
-import { PauseGlyph, PlayGlyph } from "@/components/player/icons";
+import { PlayGlyph } from "@/components/player/icons";
 import { TopNav } from "@/components/shell/TopNav";
-import { BookCover } from "@/components/ui/BookCover";
-import { Button, ChipTabs, cn, ProgressBar } from "@/components/ui/primitives";
-import { Sheet } from "@/components/ui/Sheet";
-import { toast } from "@/components/ui/Toaster";
-import { openAudioBook, toggle, unloadIfCurrent, usePlayer } from "@/lib/audio/player";
+import { Button, cn } from "@/components/ui/primitives";
+import { unlockAudio } from "@/lib/audio/player";
 import { useToned } from "@/lib/covers/tone";
-import { formatBytes, formatDuration, formatLabel } from "@/lib/format";
-import { t } from "@/lib/i18n";
-import { useCurrentBook, type CurrentBook } from "@/lib/library/current";
-import { useAllProgress, useBook, useBooks, useChapterList } from "@/lib/library/hooks";
-import { isPartialVoiceover, unfinishedVoiceover } from "@/lib/integrations/voiceover";
-import { useIdentity } from "@/lib/account/identity";
-import { removeFromAccount } from "@/lib/library/cloud";
-import { deleteBook } from "@/lib/library/repository";
-import type { BookRecord, ProgressRecord } from "@/lib/storage/types";
+import { formatDuration } from "@/lib/format";
+import { isUnknownAuthor, locale, pl, t } from "@/lib/i18n";
+import { useCurrentBook } from "@/lib/library/current";
+import { openAtSpot, prepareWork, useFoundSpot } from "@/lib/library/handoff";
+import { useAllProgress, useBooks } from "@/lib/library/hooks";
+import { useWorkPlace } from "@/lib/library/place";
+import type { TextHit } from "@/lib/library/textSearch";
+import { keepInUrl, lookPref, NOTHING, sortPref, usePickedInUrl, type Picked } from "@/lib/library/view";
+import { groupWorks, hasEdition, sortWorks, wordsOf, type Work, type WorkStatus } from "@/lib/library/works";
+import type { BookRecord } from "@/lib/storage/types";
 import { BookEditor } from "./BookEditor";
+import { BookSheet } from "./BookSheet";
 import { Bookshelf } from "./Bookshelf";
 import { CloudShelf } from "./CloudShelf";
-import { CoverPicker } from "./CoverPicker";
 import { DropTarget, ImportSheet, useImportPicker } from "./ImportPicker";
+import { LibrarySearch } from "./LibrarySearch";
+import { remember, settle, turnAway, type Pending } from "./motion";
+import { SortMenu } from "./SortMenu";
+import { ChapterTrack, WorkCover } from "./WorkCover";
 
-type Filter = "all" | "reading" | "listening" | "uploaded";
-type View = "grid" | "shelf";
+const STATUSES: WorkStatus[] = ["going", "new", "done"];
 
-/* Covers or a bookshelf: remembered on the device. */
-const VIEW_KEY = "boowie-library-view";
-const viewListeners = new Set<() => void>();
-function storedView(): View {
-  try {
-    return localStorage.getItem(VIEW_KEY) === "shelf" ? "shelf" : "grid";
-  } catch {
-    return "grid";
-  }
-}
-function setView(v: View) {
-  try {
-    localStorage.setItem(VIEW_KEY, v);
-  } catch {
-    /* private mode */
-  }
-  viewListeners.forEach((fn) => fn());
-}
-function useView(): View {
-  return useSyncExternalStore(
-    (fn) => {
-      viewListeners.add(fn);
-      return () => viewListeners.delete(fn);
-    },
-    storedView,
-    // The static export is prerendered without storage.
-    () => "grid",
-  );
-}
-
-/** «Книги»: filters, the book you are on, then every book as a cover with its progress underneath. */
+/**
+ * «Книги»: search, filters, the book you are on, then every other book once — a text and its audiobook are one.
+ * A tap opens the book's sheet (BookSheet) with «Читать», «Слушать» and everything else that can be done with it.
+ */
 export function LibraryView() {
   const books = useBooks();
   const progress = useAllProgress();
   const current = useCurrentBook();
-  const [filter, setFilter] = useState<Filter>("all");
-  const view = useView();
-  const [menuFor, setMenuFor] = useState<BookRecord | null>(null);
-  const [coverFor, setCoverFor] = useState<BookRecord | null>(null);
+  const router = useRouter();
+  const look = lookPref.use();
+  const sort = sortPref.use();
+  const [sheetFor, setSheetFor] = useState<string[]>([]);
+  const [editFor, setEditFor] = useState<string[]>([]);
   const [voiceFor, setVoiceFor] = useState<BookRecord | null>(null);
-  const [editFor, setEditFor] = useState<BookRecord | null>(null);
   const [adding, setAdding] = useState(false);
   const { inputs, openFiles, openFolder } = useImportPicker();
 
-  const list = useMemo(() => books ?? [], [books]);
-  const filtered = useMemo(() => {
-    switch (filter) {
-      case "reading": return list.filter((b) => b.format !== "audio");
-      case "listening": return list.filter((b) => b.format === "audio");
-      case "uploaded": return list.filter((b) => !b.isStoreBook);
-      default: return list;
-    }
-  }, [list, filter]);
+  // What is searched for and filtered by: from the address at first (coming back from a book), then as changed here.
+  const kept = usePickedInUrl();
+  const [changed, setChanged] = useState<Picked | null>(null);
+  const picked = changed ?? kept;
+  const { query, status, audio } = picked;
+  useEffect(() => {
+    if (!changed) return;
+    // Not on every letter: Safari allows only so many address changes in a row.
+    const timer = setTimeout(() => keepInUrl(changed), 250);
+    return () => clearTimeout(timer);
+  }, [changed]);
 
-  const loading = books === undefined;
-  const empty = !loading && list.length === 0;
+  // A passage opened from the search has been seen: the book opens at the reader's own place again.
+  useEffect(() => useFoundSpot.setState({ spot: null }), []);
+
+  const works = useMemo(() => groupWorks(books ?? [], progress), [books, progress]);
+  const shown = useMemo(
+    () => sortWorks(works.filter((w) => (!status || w.status === status) && (!audio || w.audio)), sort, locale(), isUnknownAuthor),
+    [works, status, audio, sort],
+  );
+  const find = (ids: string[]) => (ids.length ? works.find((w) => ids.some((id) => hasEdition(w, id))) ?? null : null);
+  const ids = (w: Work) => [w.text?.id, w.audio?.id].filter((id): id is string => !!id);
+
+  const loading = books === undefined || progress === undefined || current === undefined;
+  const empty = books !== undefined && books.length === 0;
+  const searching = wordsOf(query).length > 0;
+  const now = look === "grid" && sort === "recent" && !status && !audio && current ? works.find((w) => hasEdition(w, current.book.id)) : undefined;
+  const tiles = now ? shown.filter((w) => w !== now) : shown;
+
+  // ── Movement ──────────────────────────────────────────────────────────────────────
+  const body = useRef<HTMLDivElement>(null);
+  const pending = useRef<Pending | null>(null);
+  // The tiles rise into place when the page opens; after that they only move.
+  const [arrived, setArrived] = useState(false);
+  const play = () => {
+    if (pending.current && settle(body.current, pending.current)) pending.current = null;
+  };
+  useLayoutEffect(play);
+  const change = (apply: () => void, kind: Pending["kind"] = "move") => {
+    pending.current = remember(body.current, kind);
+    setArrived(true);
+    apply();
+  };
+  const filter = (next: Partial<Picked>) => change(() => setChanged({ ...picked, ...next }));
+  const turning = useRef(false);
+  const turn = async () => {
+    if (turning.current) return;
+    turning.current = true;
+    await turnAway(body.current);
+    turning.current = false;
+    change(() => lookPref.set(look === "grid" ? "shelf" : "grid"), "turn");
+  };
+
+  // ── Opening ───────────────────────────────────────────────────────────────────────
+  const leaving = useRef(false);
+  const leave = async (prepare: Promise<void>, href: string) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    // The book opens even if its place couldn't be brought along.
+    await prepare.catch(() => undefined);
+    leaving.current = false;
+    router.push(href);
+  };
+  const open = (w: Work, mode: "read" | "listen") => {
+    // From the tap itself: iOS lets the audio start only then.
+    if (mode === "listen") unlockAudio();
+    void leave(prepareWork(w, mode), `/book/?id=${w.id}&mode=${mode}`);
+  };
+  const openSpot = (h: TextHit) => {
+    keepInUrl(picked);
+    void leave(openAtSpot(h.work, { chapterIndex: h.chapterIndex, start: h.start, end: h.end }), `/book/?id=${h.work.id}&mode=read`);
+  };
+  const showSheet = (w: Work) => setSheetFor(ids(w));
 
   return (
     <DropTarget>
@@ -100,60 +136,98 @@ export function LibraryView() {
             <CloudShelf />
           </>
         ) : (
-          <>
-            <div className="mt-4 flex items-center gap-2 pl-5 pr-3 sm:mt-5 sm:pl-8 sm:pr-6">
-              <ChipTabs
-                className="min-w-0 flex-1"
-                label={t("Фильтр книг")}
-                value={filter}
-                onChange={setFilter}
-                options={[
-                  { value: "all", label: t("Все"), count: list.length },
-                  { value: "reading", label: t("Читаю") },
-                  { value: "listening", label: t("Слушаю") },
-                  { value: "uploaded", label: t("Файлы") },
-                ]}
-              />
+          <div ref={body}>
+            <div className="mt-3.5 flex gap-2 px-5 sm:mt-5 sm:px-8">
+              <label className="flex h-11 min-w-0 flex-1 items-center gap-[9px] rounded-full bg-surface-2 px-3.5 text-ink-2 focus-within:ring-2 focus-within:ring-ink sm:max-w-[560px]">
+                <Search size={18} strokeWidth={2.1} className="shrink-0" />
+                <input
+                  value={query}
+                  onChange={(e) => setChanged({ ...picked, query: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape" && query) setChanged({ ...picked, query: "" });
+                    if (e.key === "Enter") e.currentTarget.blur();
+                  }}
+                  placeholder={t("Книга, автор или фраза")}
+                  aria-label={t("Поиск по книгам и тексту")}
+                  enterKeyHint="search"
+                  autoComplete="off"
+                  className="h-full min-w-0 flex-1 bg-transparent text-[16px] font-medium text-ink !outline-none placeholder:text-ink-2"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    aria-label={t("Очистить")}
+                    onClick={(e) => {
+                      setChanged({ ...picked, query: "" });
+                      e.currentTarget.parentElement?.querySelector("input")?.focus({ preventScroll: true });
+                    }}
+                    className="-mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                  >
+                    <X size={18} strokeWidth={2.1} />
+                  </button>
+                )}
+              </label>
               <button
                 type="button"
-                aria-label={view === "shelf" ? t("Показать обложками") : t("Показать на полке")}
-                onClick={() => setView(view === "shelf" ? "grid" : "shelf")}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink active:bg-ink/5"
+                aria-label={t("Добавить книги")}
+                onClick={() => setAdding(true)}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-ink transition-transform active:scale-95"
               >
-                {view === "shelf" ? <LayoutGrid size={20} strokeWidth={1.9} /> : <Library size={21} strokeWidth={1.9} />}
+                <Plus size={20} strokeWidth={2.1} />
               </button>
-              <Link href="/settings/" aria-label={t("Настройки")} className="-ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink active:bg-ink/5">
-                <Settings size={21} strokeWidth={1.9} />
-              </Link>
             </div>
 
-            {filter === "all" && current && <ContinueCard current={current} />}
-
-            {view === "shelf" ? (
-              <Bookshelf books={filtered} progress={progress} onMenu={setMenuFor} onAdd={() => setAdding(true)} />
-            ) : (
-              <div className="grid grid-cols-3 items-end gap-x-3 gap-y-5 px-5 pt-5 sm:grid-cols-4 sm:gap-x-4 sm:gap-y-7 sm:px-8 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
-                <AddTile onClick={() => setAdding(true)} />
-                {filtered.map((b, i) => (
-                  <GridItem key={b.id} book={b} progress={progress?.get(b.id)} index={i} onMenu={() => setMenuFor(b)} />
-                ))}
+            {searching ? (
+              <div className="px-5 sm:px-8">
+                <LibrarySearch query={query} works={shownFirst(works)} onBook={showSheet} onSpot={openSpot} />
               </div>
+            ) : (
+              <>
+                <Filters status={status} audio={audio} onChange={filter} />
+                {!loading && now && <NowCard work={now} onDetails={() => showSheet(now)} onOpen={(mode) => open(now, mode)} />}
+                {!loading && (
+                  <div className="mt-3.5 flex min-h-9 items-center px-5 text-[14px] text-ink-2 sm:px-8">
+                    <span className="mr-auto" data-count={shown.length}><b className="tabular font-bold text-ink">{shown.length}</b> {pl(shown.length, "книга|книги|книг")}</span>
+                    <SortMenu value={sort} onChange={(s) => change(() => sortPref.set(s))} />
+                    <button
+                      type="button"
+                      aria-label={look === "shelf" ? t("Показать обложками") : t("Показать на полке")}
+                      onClick={() => void turn()}
+                      className="-mr-2 ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink active:bg-ink/5"
+                    >
+                      {look === "shelf" ? <LayoutGrid size={20} strokeWidth={1.9} /> : <Library size={21} strokeWidth={1.9} />}
+                    </button>
+                  </div>
+                )}
+                {!loading && (shown.length === 0 ? (
+                  <div className="px-5 pb-4 pt-7 text-[15px] leading-[1.45] text-ink-2 sm:px-8" role="status">
+                    <p className="mb-1 text-[19px] font-bold text-ink">{t("Здесь пусто")}</p>
+                    {status && audio ? t("Снимите один из фильтров.") : t("Таких книг на полке пока нет.")}
+                  </div>
+                ) : look === "shelf" ? (
+                  <Bookshelf works={shown} onOpen={showSheet} onLaidOut={play} />
+                ) : (
+                  <div className="grid grid-cols-3 gap-x-3 gap-y-[18px] px-5 pt-2 sm:grid-cols-4 sm:gap-x-4 sm:gap-y-6 sm:px-8 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
+                    {tiles.map((w, i) => (
+                      <Tile key={w.id} work={w} index={i} rise={!arrived} onOpen={() => showSheet(w)} />
+                    ))}
+                  </div>
+                ))}
+                {!status && !audio && <CloudShelf />}
+              </>
             )}
-            {filtered.length === 0 && !loading && <p className="px-5 py-10 text-center text-[16px] text-ink-2">{t("Здесь пока пусто.")}</p>}
-            {filter === "all" && <CloudShelf />}
-          </>
+          </div>
         )}
 
         <ImportSheet open={adding} onClose={() => setAdding(false)} onFiles={openFiles} onFolder={openFolder} />
-        <BookMenu
-          book={menuFor}
-          onClose={() => setMenuFor(null)}
-          onCover={(b) => { setMenuFor(null); setCoverFor(b); }}
-          onVoice={(b) => { setMenuFor(null); setVoiceFor(b); }}
-          onEdit={(b) => { setMenuFor(null); setEditFor(b); }}
+        <BookSheet
+          work={find(sheetFor)}
+          onClose={() => setSheetFor([])}
+          onOpen={open}
+          onVoice={setVoiceFor}
+          onEdit={(w) => setEditFor(ids(w))}
         />
-        <CoverPicker book={coverFor} onClose={() => setCoverFor(null)} />
-        <BookEditor book={editFor} onClose={() => setEditFor(null)} />
+        <BookEditor work={find(editFor)} onClose={() => setEditFor([])} />
         <VoiceoverSheet book={voiceFor} onClose={() => setVoiceFor(null)} />
         {inputs}
       </main>
@@ -161,170 +235,103 @@ export function LibraryView() {
   );
 }
 
-/** The book you are on, in its own colour, with one big control. */
-function ContinueCard({ current }: { current: CurrentBook }) {
-  const { book, progress } = current;
-  const router = useRouter();
-  const { style } = useToned(book.coverFileId, book.coverUrl, "card");
-  const chapters = useChapterList(book.id);
-  const player = usePlayer(useShallow((s) => ({ bookId: s.bookId, isPlaying: s.isPlaying, chapterIndex: s.chapterIndex, position: s.position })));
-  const audio = book.format === "audio";
-  const loaded = audio && player.bookId === book.id;
-  const pct = loaded && book.duration ? player.position / book.duration : (progress?.percentage ?? 0) / 100;
-  const ci = loaded ? player.chapterIndex : progress?.currentChapterIndex ?? 0;
-  const line = audio
-    ? [chapters?.[ci]?.title, book.duration ? t("ещё {time}", { time: formatDuration(book.duration * (1 - pct)) }) : null]
-    : [book.totalChapters > 1 ? t("глава {n} из {total}", { n: ci + 1, total: book.totalChapters }) : null, `${Math.round(pct * 100)}%`];
+/** The search looks first in the books used last. */
+const shownFirst = (works: Work[]) => [...works].sort((a, b) => b.recentAt - a.recentAt);
 
-  const act = () => {
-    if (!audio) return router.push(`/book/?id=${book.id}`);
-    if (loaded) toggle();
-    else void openAudioBook(book.id, { autoplay: true });
-  };
-
+/** One status at a time: the chosen one stays with a cross, the others fold away. «Аудио» goes with any of them. */
+function Filters({ status, audio, onChange }: { status: WorkStatus | null; audio: boolean; onChange: (next: Partial<Picked>) => void }) {
+  const names: Record<WorkStatus, string> = { going: t("Начатые"), new: t("Новые"), done: t("Прочитано") };
+  const chip = (on: boolean) => cn(
+    "flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-[11px] text-[13px] font-semibold transition-colors duration-150 sm:px-3.5 sm:text-[14px]",
+    on ? "bg-ink text-bg" : "bg-surface-2 text-ink",
+  );
   return (
-    <div className="mx-5 mt-4 flex items-center gap-4 rounded-[22px] p-4 text-t-ink sm:mx-8 sm:gap-5 sm:p-5" style={{ ...style, background: "var(--t-bg)" }}>
-      <Link prefetch={false} href={`/book/?id=${book.id}`} aria-label={book.title} className={cn("shrink-0", audio ? "w-[84px] sm:w-[112px]" : "w-[58px] sm:w-[76px]")}>
-        <BookCover fileId={book.coverFileId} url={book.coverUrl} title={book.title} author={book.author} square={audio} sizes="sm" className="shadow-[0_10px_20px_-8px_var(--t-shadow)]" shadow={false} />
-      </Link>
-      <Link prefetch={false} href={`/book/?id=${book.id}`} className="min-w-0 flex-1">
-        <div className="text-[13px] font-semibold text-t-ink-2">{pct > 0 ? (audio ? t("Продолжить слушать") : t("Продолжить чтение")) : audio ? t("Начать слушать") : t("Начать читать")}</div>
-        <div className="mt-0.5 truncate text-[21px] font-extrabold tracking-[-0.02em] sm:text-[26px]">{book.title}</div>
-        <div className="truncate text-[14px] font-medium text-t-ink-2">{line.filter(Boolean).join(" · ")}</div>
-      </Link>
-      <button
-        type="button"
-        onClick={act}
-        aria-label={audio ? (loaded && player.isPlaying ? t("Пауза") : t("Слушать")) : t("Читать")}
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-t-btn text-t-btn-ink transition-transform active:scale-95"
-      >
-        {!audio ? <BookOpen size={21} strokeWidth={2.1} /> : loaded && player.isPlaying ? <PauseGlyph size={22} /> : <PlayGlyph size={22} />}
+    <div role="group" aria-label={t("Фильтр книг")} className="no-scrollbar mt-3 flex gap-[5px] overflow-x-auto px-5 sm:gap-1.5 sm:px-8">
+      {STATUSES.filter((s) => !status || s === status).map((s) => (
+        <button key={s} type="button" data-flip={`chip-${s}`} aria-pressed={s === status} onClick={() => onChange({ status: s === status ? NOTHING.status : s })} className={chip(s === status)}>
+          {names[s]}
+          {s === status && <X size={14} strokeWidth={2.4} />}
+        </button>
+      ))}
+      <button type="button" data-flip="chip-audio" aria-pressed={audio} onClick={() => onChange({ audio: !audio })} className={chip(audio)}>
+        {audio || status ? t("С аудио") : t("Аудио")}
+        {audio && <X size={14} strokeWidth={2.4} />}
       </button>
     </div>
   );
 }
 
-function AddTile({ onClick }: { onClick: () => void }) {
+/** The book you are on, in its own colour, with how far you are by chapters. */
+function NowCard({ work, onDetails, onOpen }: { work: Work; onDetails: () => void; onOpen: (mode: "read" | "listen") => void }) {
+  const { book, text, audio } = work;
+  const { style } = useToned(book.coverFileId, book.coverUrl, "card");
+  const place = useWorkPlace(work);
+  const pill = "flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-transform active:scale-[0.97] sm:h-11 sm:px-5 sm:text-[15px]";
   return (
-    <button type="button" onClick={onClick} className="flex aspect-[2/3] flex-col items-center justify-center gap-2 self-start rounded-[8px] border-2 border-dashed border-ink/15 text-ink-2 transition-colors active:bg-ink/5">
-      <Plus size={28} strokeWidth={2} />
-      <span className="px-2 text-center text-[13px] font-semibold leading-tight">{t("Добавить")}<br />{t("файлы")}</span>
-    </button>
-  );
-}
-
-function GridItem({ book, progress, index, onMenu }: { book: BookRecord; progress?: ProgressRecord; index: number; onMenu: () => void }) {
-  const pct = (progress?.percentage ?? 0) / 100;
-  const done = pct >= 0.995;
-  const opened = !!book.lastOpenedAt || pct > 0;
-  return (
-    <div className="rise min-w-0" style={{ "--i": index } as CSSProperties}>
-      <Link prefetch={false} href={`/book/?id=${book.id}`} data-format={book.format} aria-label={book.title} className="flex aspect-[2/3] items-end">
-        <BookCover fileId={book.coverFileId} url={book.coverUrl} title={book.title} author={book.author} square={book.format === "audio"} sizes="sm" className="w-full" />
-      </Link>
-      <ProgressBar value={pct} className="mt-2" color={done ? "var(--ink)" : undefined} />
-      <div className="mt-1 flex items-center justify-between">
-        <span className="tabular text-[12.5px] font-semibold text-ink-2">{done ? t("Прочитано") : opened ? `${Math.round(pct * 100)}%` : t("Новая")}</span>
-        <button type="button" aria-label={t("Действия: {title}", { title: book.title })} onClick={onMenu} className="-mr-1.5 flex h-7 w-8 items-center justify-center rounded-full text-ink-3 active:bg-ink/5">
-          <MoreHorizontal size={18} />
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function BookMenu({ book, onClose, onCover, onVoice, onEdit }: {
-  book: BookRecord | null;
-  onClose: () => void;
-  onCover: (b: BookRecord) => void;
-  onVoice: (b: BookRecord) => void;
-  onEdit: (b: BookRecord) => void;
-}) {
-  const [confirm, setConfirm] = useState(false);
-  const companion = useBook(book?.companionId);
-  // With an account the book can leave this device only (it stays in the account) or the account too.
-  const inAccount = useIdentity((s) => s.status === "signedIn") && !!book?.syncKey;
-  const remove = async (everywhere: boolean) => {
-    if (!book) return;
-    unloadIfCurrent(book.id);
-    if (everywhere && book.syncKey) await removeFromAccount({ key: book.syncKey, format: book.format, title: book.title, author: book.author });
-    await deleteBook(book.id);
-    toast(!inAccount ? t("Книга удалена") : everywhere ? t("Книга удалена отовсюду") : t("Книга удалена с устройства и осталась в аккаунте"));
-    close();
-  };
-  const close = () => {
-    setConfirm(false);
-    onClose();
-  };
-  // Voicing goes on from the text, or from the audiobook put together from its voiced part.
-  const voiceText = !book || book.format === "pdf" ? undefined
-    : book.format !== "audio" ? (!book.companionId || isPartialVoiceover(book.id, book.companionId) ? book : undefined)
-    : companion && isPartialVoiceover(companion.id, book.id) ? companion : undefined;
-  return (
-    <Sheet open={!!book} onClose={close}>
-      {book && (
-        <div className="px-5 pb-2 pt-3">
-          <div className="flex items-end gap-4">
-            <div className={book.format === "audio" ? "w-20 shrink-0" : "w-16 shrink-0"}>
-              <BookCover fileId={book.coverFileId} url={book.coverUrl} title={book.title} square={book.format === "audio"} sizes="sm" />
-            </div>
-            <div className="min-w-0 pb-0.5">
-              <div className="text-[20px] font-extrabold leading-tight tracking-[-0.015em]">{book.title}</div>
-              <div className="truncate text-[14px] text-ink-2">{book.author}</div>
-            </div>
-          </div>
-          <dl className="mt-5 grid grid-cols-2 gap-2">
-            {[
-              [t("Формат"), formatLabel(book.format)],
-              [t("Размер"), formatBytes(book.fileSize)],
-              [t("Главы"), String(book.totalChapters)],
-              [book.duration ? t("Длительность") : t("Страницы"), book.duration ? formatDuration(book.duration) : book.pageCount ? String(book.pageCount) : "—"],
-            ].map(([k, v]) => (
-              <div key={k} className="rounded-[14px] bg-surface-2 px-3.5 py-2.5">
-                <dt className="text-[12px] font-medium text-ink-2">{k}</dt>
-                <dd className="tabular text-[15px] font-semibold">{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="mt-4 grid gap-2">
-            <Link prefetch={false} href={`/book/?id=${book.id}`} onClick={close}>
-              <Button size="lg" className="w-full" icon={book.format === "audio" ? <Headphones size={18} /> : <BookOpen size={18} />}>
-                {book.format === "audio" ? t("Слушать") : t("Читать")}
-              </Button>
-            </Link>
-            {voiceText && (
-              <Button variant="secondary" size="lg" className="w-full" icon={<AudioLines size={18} strokeWidth={1.9} />} onClick={() => onVoice(voiceText)}>
-                {unfinishedVoiceover(voiceText.id) ? t("Продолжить озвучку") : t("Озвучить через ElevenLabs")}
-              </Button>
-            )}
-            <Button variant="secondary" size="lg" className="w-full" icon={<PencilLine size={18} strokeWidth={1.9} />} onClick={() => onEdit(book)}>
-              {t("Название и главы")}
-            </Button>
-            <Button variant="secondary" size="lg" className="w-full" icon={<ImageIcon size={18} strokeWidth={1.9} />} onClick={() => onCover(book)}>
-              {t("Обложка")}
-            </Button>
-            {!confirm ? (
-              <Button variant="ghost" size="lg" className="w-full text-ink-2" icon={<Trash2 size={18} strokeWidth={1.9} />} onClick={() => setConfirm(true)}>
-                {t("Удалить с устройства")}
-              </Button>
-            ) : !inAccount ? (
-              <Button variant="secondary" size="lg" className="w-full text-[#B3261E] dark:text-[#F2B8B5]" icon={<Trash2 size={18} />} onClick={() => void remove(false)}>
-                {t("Точно удалить")}
-              </Button>
-            ) : (
-              <>
-                <Button variant="secondary" size="lg" className="w-full" icon={<Trash2 size={18} />} onClick={() => void remove(false)}>
-                  {t("Только с этого устройства")}
-                </Button>
-                <Button variant="secondary" size="lg" className="w-full text-[#B3261E] dark:text-[#F2B8B5]" icon={<Trash2 size={18} />} onClick={() => void remove(true)}>
-                  {t("Отовсюду, и из аккаунта")}
-                </Button>
-              </>
-            )}
-          </div>
+    <section
+      aria-label={t("Сейчас")}
+      data-now={work.id}
+      className="mx-5 mt-3.5 flex gap-3.5 rounded-[22px] p-3.5 text-t-ink sm:mx-8 sm:gap-5 sm:p-5"
+      style={{ ...style, background: "var(--t-bg)" } as CSSProperties}
+    >
+      <button type="button" data-flip={work.id} data-work={work.id} onClick={onDetails} aria-label={t("О книге «{title}»", { title: book.title })} className="w-[78px] shrink-0 self-start sm:w-[112px]">
+        <WorkCover work={work} lazy={false} />
+      </button>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <h2 className="line-clamp-2 text-balance text-[19px] font-extrabold leading-[1.12] tracking-[-0.02em] sm:text-[26px]">{book.title}</h2>
+        <p className="mt-1 flex text-[13px] font-medium text-t-ink/77 sm:text-[15px]">
+          {place.pct > 0 ? (
+            <>
+              {place.chapter && <span className="min-w-0 truncate">{place.chapter}</span>}
+              <span className="tabular shrink-0">{place.chapter && <>&nbsp;· </>}{place.pct >= 0.995 ? t("Прочитана") : `${Math.round(place.pct * 100)}%`}</span>
+            </>
+          ) : t("Ещё не начата")}
+        </p>
+        <ChapterTrack thin parts={place.parts} className="mt-[11px]" />
+        <div className="mt-auto flex flex-wrap gap-[7px] pt-[9px]">
+          {text && (
+            <button type="button" onClick={() => onOpen("read")} className={cn(pill, "bg-t-btn text-t-btn-ink")}>
+              <BookOpen size={15} strokeWidth={2.2} /> {t("Читать")}
+            </button>
+          )}
+          {audio && (
+            <button type="button" onClick={() => onOpen("listen")} className={cn(pill, text ? "bg-t-chip" : "bg-t-btn text-t-btn-ink")}>
+              <PlayGlyph size={15} /> {t("Слушать")}
+            </button>
+          )}
         </div>
-      )}
-    </Sheet>
+      </div>
+    </section>
+  );
+}
+
+function Tile({ work, index, rise, onOpen }: { work: Work; index: number; rise: boolean; onOpen: () => void }) {
+  const { book, audio, pct, status } = work;
+  return (
+    <button
+      type="button"
+      data-flip={work.id}
+      data-work={work.id}
+      data-format={work.text && audio ? "both" : book.format}
+      data-status={status}
+      onClick={onOpen}
+      aria-label={isUnknownAuthor(book.author) ? book.title : `${book.title}, ${book.author}`}
+      className={cn("block min-w-0 text-left", rise && "rise")}
+      style={{ "--i": index } as CSSProperties}
+    >
+      <WorkCover work={work} badge />
+      <span className="mt-2 block truncate text-[12.5px] font-semibold leading-[1.25] tracking-[-0.01em] sm:text-[14px]">{book.title}</span>
+      <span className="tabular mt-0.5 flex h-[17px] items-center gap-1.5 text-[12px] font-medium text-ink-2">
+        {status === "done" ? (
+          <><Check size={13} strokeWidth={2.4} className="shrink-0" />{t("Прочитана")}</>
+        ) : status === "going" ? (
+          <>
+            <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-track"><span className="block h-full rounded-full bg-accent" style={{ width: `${pct * 100}%` }} /></span>
+            {Math.round(pct * 100)}%
+          </>
+        ) : !work.text && audio?.duration ? formatDuration(audio.duration) : t("Новая")}
+      </span>
+    </button>
   );
 }
 
@@ -333,12 +340,12 @@ function EmptyState({ onFiles, onFolder }: { onFiles: () => void; onFolder: () =
     <section className="px-5 pt-10 sm:px-8">
       <p className="display text-[30px]">{t("Книг пока нет")}</p>
       <p className="mt-3 max-w-[420px] text-[16px] leading-[1.5] text-ink-2">
-        {t("Добавьте файлы или папку с аудиокнигой — или возьмите классику в магазине. Всё работает без интернета.")}
+        {PLAY_BUILD ? t("Добавьте книги с устройства. После импорта их можно читать и слушать без интернета.") : t("Добавьте файлы или папку с аудиокнигой — или возьмите классику в магазине. Всё работает без интернета.")}
       </p>
       <div className="mt-7 grid max-w-[420px] gap-2.5">
         <Button size="lg" icon={<FilePlus2 size={19} strokeWidth={2} />} onClick={onFiles}>{t("Добавить файлы")}</Button>
         <Button size="lg" variant="secondary" icon={<FolderPlus size={19} strokeWidth={2} />} onClick={onFolder}>{t("Папку с аудиокнигой")}</Button>
-        <Link href="/store/" className="mt-1"><Button size="lg" variant="ghost" className="w-full">{t("Открыть магазин")}</Button></Link>
+        {!PLAY_BUILD && <Link href="/store/" className="mt-1 py-3 text-center font-semibold">{t("Открыть магазин")}</Link>}
       </div>
     </section>
   );

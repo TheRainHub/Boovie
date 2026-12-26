@@ -1,5 +1,13 @@
 apply plugin: 'com.android.application'
 
+// Upload signing is optional for local verification. Never substitute the debug key.
+def upload = ["STORE_FILE", "STORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD"].collectEntries {
+    [(it): providers.environmentVariable("BOOWIE_" + it).orNull]
+}
+if (upload.values().any() && !upload.values().every()) {
+    throw new GradleException("Incomplete BOOWIE_ upload signing configuration")
+}
+
 android {
     namespace = "app.boowie.reader"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,8 +24,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (upload.STORE_FILE) {
+            uploadKey {
+                storeFile file(upload.STORE_FILE)
+                storePassword upload.STORE_PASSWORD
+                keyAlias upload.KEY_ALIAS
+                keyPassword upload.KEY_PASSWORD
+            }
+        }
+    }
     buildTypes {
         release {
+            if (upload.STORE_FILE) signingConfig signingConfigs.uploadKey
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -52,3 +71,17 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+
+// A normal web build includes the full test catalogue. Refuse to package it by mistake.
+tasks.register("verifyPlayAssets") {
+    doLast {
+        def web = file("src/main/assets/public")
+        if (!new File(web, "play-build.json").isFile() ||
+            !new File(web, "privacy/index.html").isFile() ||
+            !new File(web, "delete-account/index.html").isFile() ||
+            ["books", "audio", "covers"].any { new File(web, "store/" + it).exists() }) {
+            throw new GradleException("Run npm run android:play before building a release")
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn("verifyPlayAssets") }

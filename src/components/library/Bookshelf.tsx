@@ -1,16 +1,15 @@
 "use client";
 
-import { Check, Headphones, Plus } from "lucide-react";
-import Link from "next/link";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Check, Headphones } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/components/ui/primitives";
 import { useCoverTone, type Tone } from "@/lib/covers/tone";
-import { getLang, t } from "@/lib/i18n";
-import type { BookRecord, ProgressRecord } from "@/lib/storage/types";
+import { getLang, isUnknownAuthor } from "@/lib/i18n";
+import type { Work } from "@/lib/library/works";
+import type { BookRecord } from "@/lib/storage/types";
 
 const GAP = 3;
 const ROW_H = 200;
-const ADD_W = 34;
 /** Room along the spine taken by its bands and marks, top and bottom. */
 const ENDS = 46;
 
@@ -57,17 +56,17 @@ function spineColors(tone: Tone | null, key: string): { bg: string; ink: string;
 }
 
 interface Item {
-  book: BookRecord;
+  work: Work;
   w: number;
   h: number;
 }
 
 const BOOKEND_W = 20;
 
-/** Spines into rows that fit the shelf's width; the first row starts with «add». `free`: room left at the end. */
+/** Spines into rows that fit the shelf's width. `free`: room left at the end. */
 function pack(items: Item[], width: number): { items: Item[]; free: number }[] {
   const rows: { items: Item[]; free: number }[] = [{ items: [], free: 0 }];
-  let used = ADD_W + GAP;
+  let used = 0;
   for (const it of items) {
     if (used + it.w > width && rows[rows.length - 1].items.length) {
       rows[rows.length - 1].free = width - used;
@@ -99,17 +98,18 @@ function Bookend() {
 
 /**
  * The library as a bookshelf: each book a spine in its cover's colour, as thick as the book is long, standing on
- * wooden shelves. A book being read has a ribbon over the top; a long press (or a right click) opens its menu.
+ * wooden shelves. A book begun has a ribbon over the top, a finished one a tick, one that can be listened to
+ * headphones. A tap opens the book's sheet, like a cover in the grid.
  */
-export function Bookshelf({ books, progress, onMenu, onAdd }: {
-  books: BookRecord[];
-  progress?: Map<string, ProgressRecord>;
-  onMenu: (b: BookRecord) => void;
-  onAdd: () => void;
+export function Bookshelf({ works, onOpen, onLaidOut }: {
+  works: Work[];
+  onOpen: (w: Work) => void;
+  /** The spines are drawn: the shelf measures its width first. */
+  onLaidOut?: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     // The room for spines: inside the padding and the row's own inset.
@@ -122,27 +122,17 @@ export function Bookshelf({ books, progress, onMenu, onAdd }: {
     measure();
     return () => ro.disconnect();
   }, []);
+  useLayoutEffect(() => {
+    if (width) onLaidOut?.();
+  });
 
-  const rows = width ? pack(books.map((book) => ({ book, ...spineSize(book) })), width) : [];
+  const rows = width ? pack(works.map((work) => ({ work, ...spineSize(work.book) })), width) : [];
   return (
-    <div ref={box} className="px-5 pt-5 sm:px-8" data-shelf>
+    <div ref={box} className="px-5 pt-3 sm:px-8" data-shelf>
       {rows.map((row, r) => (
         <div key={r} className="mb-5">
           <div className="flex items-end gap-[3px] px-1" style={{ height: ROW_H }}>
-            {r === 0 && (
-              <button
-                type="button"
-                onClick={onAdd}
-                aria-label={t("Добавить файлы")}
-                className="flex h-[170px] shrink-0 items-center justify-center rounded-[4px] border-2 border-dashed border-ink/20 text-ink-2 active:bg-ink/5"
-                style={{ width: ADD_W }}
-              >
-                <Plus size={20} strokeWidth={2.2} />
-              </button>
-            )}
-            {row.items.map((it) => (
-              <Spine key={it.book.id} item={it} pct={(progress?.get(it.book.id)?.percentage ?? 0) / 100} onMenu={() => onMenu(it.book)} />
-            ))}
+            {row.items.map((it) => <Spine key={it.work.id} item={it} onOpen={() => onOpen(it.work)} />)}
             {row.free >= BOOKEND_W + GAP + 2 && <Bookend />}
           </div>
           <div className="shelf-plank h-[14px] rounded-[3px]" />
@@ -152,64 +142,44 @@ export function Bookshelf({ books, progress, onMenu, onAdd }: {
   );
 }
 
-function Spine({ item, pct, onMenu }: { item: Item; pct: number; onMenu: () => void }) {
-  const { book, w, h } = item;
+function Spine({ item, onOpen }: { item: Item; onOpen: () => void }) {
+  const { work, w, h } = item;
+  const { book, status, audio } = work;
   const tone = useCoverTone(book.coverFileId, book.coverUrl);
   const c = spineColors(tone, book.title);
-  const reading = pct > 0.005 && pct < 0.995;
-  const done = pct >= 0.995;
-  const surname = book.author.split(/[,;&]/)[0].trim().split(/\s+/).pop() ?? "";
+  const done = status === "done";
+  const author = isUnknownAuthor(book.author) ? "" : book.author;
+  const surname = author.split(/[,;&]/)[0].trim().split(/\s+/).pop() ?? "";
   // Russian spines read from the bottom up, English ones from the top down.
   const upward = getLang() === "ru";
-  const length = h - ENDS - (book.format === "audio" ? 16 : 0) - (done ? 12 : 0);
+  const length = h - ENDS - (audio ? 16 : 0) - (done ? 12 : 0);
   // As big as the spine allows, smaller for a long title (but still readable).
-  const font = Math.max(9.5, Math.min(14, w * 0.4, length / (Math.max(4, book.title.length) * 0.58)));
-  const twoColumns = w >= 40 && !!surname;
-
-  // A long press opens the book's menu instead of the book.
-  const press = useRef<{ timer?: ReturnType<typeof setTimeout>; x: number; y: number; fired: boolean }>({ x: 0, y: 0, fired: false });
-  const cancel = () => clearTimeout(press.current.timer);
+  const fit = Math.min(14, w * 0.4, length / (Math.max(4, book.title.length) * 0.58));
+  // A title too long for one line runs in two, when the spine is wide enough for them.
+  const twoLines = fit < 10.5 && w >= 28 && /\s/.test(book.title.trim());
+  const font = twoLines ? Math.max(9, Math.min(11.5, w * 0.3)) : Math.max(9.5, fit);
+  const withAuthor = !twoLines && w >= 40 && !!surname;
 
   return (
-    <Link
-      prefetch={false}
-      href={`/book/?id=${book.id}`}
-      data-spine={book.id}
-      aria-label={book.author ? `${book.title} — ${book.author}` : book.title}
-      draggable={false}
-      onPointerDown={(e) => {
-        press.current = { x: e.clientX, y: e.clientY, fired: false, timer: setTimeout(() => {
-          press.current.fired = true;
-          onMenu();
-        }, 520) };
-      }}
-      onPointerMove={(e) => {
-        if (Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 8) cancel();
-      }}
-      onPointerUp={cancel}
-      onPointerLeave={cancel}
-      onPointerCancel={cancel}
-      onClick={(e) => {
-        if (press.current.fired) e.preventDefault();
-      }}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        cancel();
-        if (!press.current.fired) onMenu();
-        press.current.fired = true;
-      }}
-      className="spine relative block shrink-0 select-none rounded-[3px] transition-transform duration-200 hover:-translate-y-1.5 active:-translate-y-1"
+    <button
+      type="button"
+      data-spine={work.id}
+      data-flip={work.id}
+      data-status={status}
+      onClick={onOpen}
+      aria-label={author ? `${book.title}, ${author}` : book.title}
+      className="spine relative block shrink-0 origin-bottom rounded-[3px] transition-[translate] duration-200 hover:-translate-y-1.5 active:-translate-y-1"
       style={{ width: w, height: h, background: c.bg, color: c.ink, "--band": c.band } as CSSProperties}
     >
-      {reading && <span className="spine-ribbon absolute -top-[5px] right-[22%] h-[22px] w-[6px]" aria-hidden />}
+      {status === "going" && <span className="spine-ribbon absolute -top-[5px] right-[22%] h-[22px] w-[6px]" aria-hidden />}
       <span className="absolute inset-x-0 top-[12px] h-[2px]" style={{ background: c.band }} aria-hidden />
       <span className="absolute inset-x-0 bottom-[12px] h-[2px]" style={{ background: c.band }} aria-hidden />
-      {book.format === "audio" && (
+      {audio && (
         <Headphones size={Math.min(13, w - 10)} strokeWidth={2.2} className="absolute left-1/2 top-[20px] -translate-x-1/2 opacity-80" aria-hidden />
       )}
       {done && <Check size={Math.min(12, w - 10)} strokeWidth={3} className="absolute bottom-[18px] left-1/2 -translate-x-1/2 opacity-85" aria-hidden />}
       <span
-        className={cn("absolute inset-x-0 flex items-center justify-center overflow-hidden", book.format === "audio" ? "top-[38px]" : "top-[22px]", done ? "bottom-[34px]" : "bottom-[22px]")}
+        className={cn("absolute inset-x-0 flex items-center justify-center overflow-hidden", audio ? "top-[38px]" : "top-[22px]", done ? "bottom-[34px]" : "bottom-[22px]")}
         aria-hidden
       >
         {/* In vertical writing a column (flex-col) runs across the spine: the title, and the author beside it. */}
@@ -217,10 +187,16 @@ function Spine({ item, pct, onMenu }: { item: Item; pct: number; onMenu: () => v
           className="flex h-full flex-col items-center justify-center gap-[3px] whitespace-nowrap leading-[1.1] [writing-mode:vertical-rl]"
           style={{ transform: upward ? "rotate(180deg)" : undefined }}
         >
-          <span className="max-h-full truncate font-bold tracking-[0.01em]" style={{ fontSize: font }}>{book.title}</span>
-          {twoColumns && <span className="max-h-full truncate font-medium opacity-70" style={{ fontSize: Math.min(11.5, font * 0.85) }}>{surname}</span>}
+          <span
+            data-spine-title
+            className={cn("max-h-full font-bold tracking-[0.01em]", twoLines ? "whitespace-normal text-center" : "truncate")}
+            style={{ fontSize: font }}
+          >
+            {book.title}
+          </span>
+          {withAuthor && <span className="max-h-full truncate font-medium opacity-70" style={{ fontSize: Math.min(11.5, font * 0.85) }}>{surname}</span>}
         </span>
       </span>
-    </Link>
+    </button>
   );
 }

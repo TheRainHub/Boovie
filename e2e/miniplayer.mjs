@@ -15,8 +15,8 @@ const miniShown = async () => {
   return mini().isVisible();
 };
 
-/** A few seconds of a quiet tone as a WAV file: an audiobook of one chapter. */
-function wav(seconds = 4, rate = 8000) {
+/** A minute of a quiet tone as a WAV file: an audiobook of one chapter (long enough not to end meanwhile). */
+function wav(seconds = 60, rate = 8000) {
   const n = seconds * rate;
   const buf = Buffer.alloc(44 + n * 2);
   buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVEfmt ', 8); buf.writeUInt32LE(16, 16);
@@ -38,20 +38,24 @@ await page.keyboard.press('Escape');
 // An audiobook of the user's own.
 await page.goto(BASE + '/library/');
 await page.locator('input[type=file]:not([webkitdirectory])').first().setInputFiles({ name: 'Тихая глава.wav', mimeType: 'audio/wav', buffer: wav() });
-const audioCard = page.locator('a[href*="/book/?id="][aria-label^="Тихая глава"]').first();
-await audioCard.waitFor({ timeout: 20000 });
+// A book opens from its sheet: tap the cover, then «Читать» or «Слушать».
+const card = (title) => page.locator(`button[data-work][aria-label*="${title}"]`).first();
+const openBook = async (title, action) => {
+  await card(title).click();
+  await dlg().getByRole('button', { name: action }).click();
+};
+await card('Тихая глава').waitFor({ timeout: 20000 });
 check(!(await miniShown()), 'nothing in the player yet: no mini player');
 
 // Open the audiobook, come back: it is the last opened, so the mini player shows (paused).
-await audioCard.click();
+await openBook('Тихая глава', /^Слушать/);
 await page.waitForURL(/\/book\//);
 await page.waitForTimeout(1500);
 await page.goto(BASE + '/library/');
 check(await miniShown(), 'the audiobook was opened last: the mini player shows');
 
 // Open the e-book, come back with the audiobook paused: the mini player keeps out of the way.
-const textCard = page.locator('a[href*="/book/?id="][aria-label^="Пиковая дама"]').first();
-await textCard.click();
+await openBook('Пиковая дама', /^Читать/);
 await page.locator('.book-content').first().waitFor({ timeout: 20000 });
 await page.waitForTimeout(1200);
 await page.goto(BASE + '/library/');
@@ -66,7 +70,7 @@ const roomHidden = await room();
 check(roomHidden >= 0 && roomHidden < 40, `and the page keeps no room for it (${roomHidden}px under the page)`);
 
 // Back to the audiobook: it shows again; set it playing, then read the e-book and come back: still there while it plays.
-await audioCard.click();
+await openBook('Тихая глава', /^Слушать/);
 await page.waitForURL(/\/book\//);
 await page.waitForTimeout(1200);
 await page.goto(BASE + '/library/');
@@ -77,7 +81,7 @@ await page.waitForTimeout(600);
 const playing = await mini().getByRole('button', { name: 'Пауза' }).isVisible().catch(() => false);
 log('playing:', playing);
 if (playing) {
-  await textCard.click();
+  await openBook('Пиковая дама', /^Читать/);
   await page.locator('.book-content').first().waitFor({ timeout: 20000 });
   await page.waitForTimeout(800);
   await page.goBack();

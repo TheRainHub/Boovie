@@ -5,8 +5,8 @@
 //
 // SITE_LOCALES=ru builds the Russian site alone.
 import { execSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 
 const root = process.cwd();
 const out = join(root, 'out');
@@ -57,4 +57,18 @@ if (locales.includes('en')) {
 
 renameSync(ruDir, out);
 if (!existsSync(join(out, 'index.html'))) throw new Error('the build left no out/index.html');
+if (process.env.NEXT_PUBLIC_DISTRIBUTION === 'play') {
+  for (const dir of ['audio', 'books', 'covers']) rmSync(join(out, 'store', dir), { recursive: true, force: true });
+  rmSync(join(out, 'og.jpg'), { force: true });
+}
+// On a static host there is no Next server to translate the router's dotted prefetch URL.
+// Next 16 exports e.g. library/__next.library/__PAGE__.txt while the client requests
+// library/__next.library.__PAGE__.txt. Keep both names for the web and Capacitor.
+for (const path of readdirSync(out, { recursive: true })) {
+  const segments = path.split(sep);
+  const start = segments.findIndex((part) => part.startsWith('__next.'));
+  if (start < 0 || start === segments.length - 1 || !path.endsWith('.txt')) continue;
+  const target = join(out, ...segments.slice(0, start), segments.slice(start).join('.'));
+  if (!existsSync(target)) copyFileSync(join(out, path), target);
+}
 execSync('node scripts/generate-sw-manifest.mjs', { stdio: 'inherit' });

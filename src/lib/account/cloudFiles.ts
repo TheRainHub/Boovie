@@ -31,7 +31,7 @@ export const filesEnabled = accountsEnabled && !!FILES_URL;
 
 /** The user's choice (Settings), kept on the device. */
 export const useCloudFiles = create<{ upload: boolean; set: (upload: boolean) => void }>()(
-  persist((set) => ({ upload: true, set: (upload) => set({ upload }) }), { name: "boowie-cloud-files", version: 1 }),
+  persist((set) => ({ upload: false, set: (upload) => set({ upload }) }), { name: "boowie-cloud-files", version: 2, migrate: () => ({ upload: false }) }),
 );
 
 /** What the uploader is doing, for the settings screen. */
@@ -50,6 +50,9 @@ export function isOwnBook(book: Pick<BookRecord, "syncKey">): boolean {
 
 async function api(path: string, init: RequestInit = {}): Promise<Response> {
   const token = await accessToken();
+  if ((init.method === "PUT" || init.method === "POST") && !useCloudFiles.getState().upload) {
+    throw new FilesError(0, t("Загрузка отключена в настройках"));
+  }
   if (!token) throw new FilesError(401, t("Войдите в аккаунт"));
   let res: Response;
   try {

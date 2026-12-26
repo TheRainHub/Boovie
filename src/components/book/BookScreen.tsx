@@ -15,12 +15,15 @@ import { storeItem } from "@/data/catalog";
 import { openAudioBook, usePlayer } from "@/lib/audio/player";
 import { useToned } from "@/lib/covers/tone";
 import { formatClock } from "@/lib/format";
+import { useCarried, useFoundSpot } from "@/lib/library/handoff";
 import { useBook, useChapterList, useProgress, type ChapterMeta } from "@/lib/library/hooks";
 import { downloadStoreItem, useImports } from "@/lib/library/importer";
+import { chapterName } from "@/lib/library/place";
 import { claimRemotePositions, useRemoteJump } from "@/lib/library/cloud";
 import { getProgress, journaledPosition, markOpened, updateProgress } from "@/lib/library/repository";
 import { PAPERS, useReaderPrefs } from "@/lib/reader/prefs";
-import { mapChapterIndex } from "@/lib/reader/sync";
+import { companionPosition } from "@/lib/reader/sync";
+import { loadTiming, timedPosition, useTiming } from "@/lib/reader/timing";
 import type { BookRecord } from "@/lib/storage/types";
 import { useTheme } from "@/lib/theme";
 import { t } from "@/lib/i18n";
@@ -53,7 +56,7 @@ export function BookScreen() {
   const textProgress = useProgress(textBook?.id);
   const [readerKey, setReaderKey] = useState(0);
   // A place to open the next reader at, before the database query has caught up with it.
-  const [forcedAt, setForcedAt] = useState<{ key: number; currentChapterIndex: number; scrollOffsetOrPage: number } | null>(null);
+  const [forcedAt, setForcedAt] = useState<{ key: number; currentChapterIndex: number; scrollOffsetOrPage: number; offset?: number } | null>(null);
 
   // Reader chrome follows the paper tint (dark paper → dark chrome); restore the app theme on exit.
   const paperDark = PAPERS[useReaderPrefs((s) => s.paper)].dark;
@@ -63,31 +66,35 @@ export function BookScreen() {
     return () => useTheme.getState().sync();
   }, [mode, paperDark]);
 
+  const flushReader = useRef<() => Promise<void>>(null);
+  const voiceTime = useRef<() => number | null>(null);
   const setMode = useCallback(
     async (next: Mode) => {
       if (next === mode || !book) return;
+      const player = usePlayer.getState();
+      const speaking = !!audioBook && player.bookId === audioBook.id && player.isPlaying;
+      const pageTime = next === "listen" ? voiceTime.current?.() ?? null : null;
+      if (next === "listen") await flushReader.current?.();
+      const timing = textBook?.format === "pdf" ? null : await loadTiming(audioBook);
       // WhisperSync-style hand-off: whichever edition was used last wins; position maps by chapter + fraction.
       if (textBook && audioBook && textChapters && audioChapters) {
-        const [tp, ap] = await Promise.all([getProgress(textBook.id), getProgress(audioBook.id)]);
+        const [tp, saved] = await Promise.all([getProgress(textBook.id), getProgress(audioBook.id)]);
+        // While it plays, the player is ahead of what it has saved.
+        const ap = speaking ? { ...saved, audioTimestamp: player.position, updatedAt: Date.now() } : saved;
         if (next === "listen" && tp.updatedAt >= ap.updatedAt && tp.updatedAt > 0) {
-          const ai = mapChapterIndex(textChapters, audioChapters, tp.currentChapterIndex);
-          const ch = audioChapters[ai];
-          const frac = textBook.format === "pdf" ? 0 : tp.scrollOffsetOrPage;
-          const time = (ch?.startTime ?? 0) + frac * (ch?.duration ?? 0);
+          const near = companionPosition(textChapters, audioChapters, tp, textBook.format, true);
+          const time = pageTime ?? (timing && timedPosition(timing, tp, textChapters, true)?.audioTimestamp) ?? near.audioTimestamp;
+          const ch = audioChapters.findLast((c) => (c.startTime ?? 0) <= time + 0.01) ?? audioChapters[near.currentChapterIndex];
           await openAudioBook(audioBook.id, { time, autoplay: false });
           toast(t("Синхронизировано: {where}", { where: `${ch?.title ?? ""} · ${formatClock(time - (ch?.startTime ?? 0))}` }), "success");
         } else if (next === "listen") {
           await openAudioBook(audioBook.id, { autoplay: false });
         } else if (next === "read" && ap.updatedAt > tp.updatedAt) {
-          const ti = mapChapterIndex(audioChapters, textChapters, ap.currentChapterIndex);
-          const ach = audioChapters[ap.currentChapterIndex];
-          const frac = ach?.duration ? Math.max(0, Math.min(1, (ap.audioTimestamp - (ach.startTime ?? 0)) / ach.duration)) : 0;
-          if (textBook.format === "pdf") {
-            const tch = textChapters[ti];
-            await updateProgress(textBook.id, { currentChapterIndex: ti, scrollOffsetOrPage: tch?.startPage ?? 1 });
-          } else {
-            await updateProgress(textBook.id, { currentChapterIndex: ti, scrollOffsetOrPage: frac });
-          }
+          const { offset, ...exact } = (timing && timedPosition(timing, ap, textChapters, false)) ?? {};
+          const position = { ...companionPosition(audioChapters, textChapters, ap, textBook.format, false), ...exact };
+          const ti = position.currentChapterIndex;
+          await updateProgress(textBook.id, { ...position, pdfOffset: undefined });
+          setForcedAt({ key: readerKey + 1, currentChapterIndex: ti, scrollOffsetOrPage: position.scrollOffsetOrPage, offset });
           setReaderKey((k) => k + 1);
           toast(t("Синхронизировано: {where}", { where: textChapters[ti]?.title ?? "" }), "success");
         }
@@ -96,7 +103,7 @@ export function BookScreen() {
       }
       router.replace(`/book/?id=${book.id}&mode=${next}`, { scroll: false });
     },
-    [audioBook, audioChapters, book, mode, router, textBook, textChapters],
+    [audioBook, audioChapters, book, mode, readerKey, router, textBook, textChapters],
   );
 
   // While the text is open, a newer place from another device is offered instead of moving the page underneath.
@@ -118,10 +125,24 @@ export function BookScreen() {
     const p = jump.progress;
     if (!textBook || !p || jump.bookId !== textBook.id) return;
     useRemoteJump.setState({ bookId: null, progress: null });
-    await updateProgress(textBook.id, { currentChapterIndex: p.currentChapterIndex, scrollOffsetOrPage: p.scrollOffsetOrPage, percentage: p.percentage });
+    await updateProgress(textBook.id, { currentChapterIndex: p.currentChapterIndex, scrollOffsetOrPage: p.scrollOffsetOrPage, pdfOffset: undefined, percentage: p.percentage });
     setForcedAt({ key: readerKey + 1, currentChapterIndex: p.currentChapterIndex, scrollOffsetOrPage: p.scrollOffsetOrPage });
     setReaderKey((k) => k + 1);
   }, [jump, readerKey, textBook]);
+
+  // A passage found by the library's search: the reader opens at it, and the place it was at is offered.
+  const spot = useFoundSpot((s) => s.spot);
+  const carried = useCarried((s) => s.carried);
+  const timed = !!useTiming(audioBook);
+  const found = spot && spot.bookId === textBook?.id && !forcedAt ? spot : null;
+  const goBack = async () => {
+    if (!textBook || !found?.back) return;
+    const { currentChapterIndex, scrollOffsetOrPage } = found.back;
+    await updateProgress(textBook.id, { ...found.back, pdfOffset: undefined });
+    setForcedAt({ key: readerKey + 1, currentChapterIndex, scrollOffsetOrPage });
+    setReaderKey((k) => k + 1);
+    useFoundSpot.setState({ spot: null });
+  };
 
   // Make sure the player holds this audiobook when landing directly in listen mode. If it already does, landing
   // here still opens it: it becomes the book opened last (after an e-book, say), and the mini player is its own.
@@ -174,19 +195,31 @@ export function BookScreen() {
     // A spot saved while the app was being hidden may not have reached the database.
     const journal = journaledPosition(textBook.id, textProgress);
     const at = (forcedAt?.key === readerKey ? forcedAt : null) ?? journal ?? textProgress;
+    // Brought here from the audiobook by the library, and not moved since.
+    const exact = carried && at && carried.bookId === textBook.id && carried.chapterIndex === at.currentChapterIndex && carried.fraction === at.scrollOffsetOrPage ? carried.offset : undefined;
     const offer = jump.bookId === textBook.id && jump.progress ? (
       <RemoteJump
+        raised={timed}
         where={textBook.format === "pdf"
           ? t("страница {n}", { n: Math.round(jump.progress.scrollOffsetOrPage) })
           : [textChapters[jump.progress.currentChapterIndex]?.title, `${Math.round(jump.progress.percentage)}%`].filter(Boolean).join(" · ")}
         onGo={() => void goToRemote()}
         onClose={() => useRemoteJump.setState({ bookId: null, progress: null })}
       />
+    ) : found?.back ? (
+      <RemoteJump
+        raised={timed}
+        title={t("Вы остановились здесь")}
+        action={t("Вернуться")}
+        where={[chapterName(textChapters[found.back.currentChapterIndex]?.title, found.back.currentChapterIndex), `${Math.round(found.back.percentage)}%`].filter(Boolean).join(" · ")}
+        onGo={() => void goBack()}
+        onClose={() => useFoundSpot.setState({ spot: { ...found, back: undefined } })}
+      />
     ) : null;
     if (textBook.format === "pdf") {
       return (
         <>
-          <PdfReader key={`${textBook.id}-${readerKey}`} book={textBook} chapters={textChapters} initialPage={Math.round(at?.scrollOffsetOrPage ?? 1) || 1} toggle={toggle} />
+          <PdfReader initialOffset={at && "pdfOffset" in at ? at.pdfOffset : 0} flushRef={flushReader} key={`${textBook.id}-${readerKey}`} book={textBook} chapters={textChapters} initialPage={Math.round(at?.scrollOffsetOrPage ?? 1) || 1} toggle={toggle} />
           {offer}
         </>
       );
@@ -194,10 +227,15 @@ export function BookScreen() {
     return (
       <>
         <TextReader
+          flushRef={flushReader}
+          voiceTimeRef={voiceTime}
+          audioBook={audioBook}
+          initialOffset={at && "offset" in at ? at.offset : exact}
           key={`${textBook.id}-${readerKey}`}
           book={textBook}
           chapters={textChapters}
-          initialChapter={at?.currentChapterIndex ?? 0}
+          found={found ?? undefined}
+          initialChapter={found?.chapterIndex ?? at?.currentChapterIndex ?? 0}
           initialFraction={at?.scrollOffsetOrPage ?? 0}
           toggle={toggle}
         />
@@ -318,16 +356,16 @@ function Center({ children }: { children: React.ReactNode }) {
 
 export type { ChapterMeta };
 
-/** «You were further on another device»: go there, or stay. */
-function RemoteJump({ where, onGo, onClose }: { where: string; onGo: () => void; onClose: () => void }) {
+/** «You were further on another device», «you stopped here»: go there, or stay. */
+function RemoteJump({ title, action, where, raised, onGo, onClose }: { /** Above the read-along button. */ raised?: boolean; title?: string; action?: string; where: string; onGo: () => void; onClose: () => void }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--sab)+84px)] z-[70] flex justify-center px-4" role="status">
+    <div className={`pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-4 ${raised ? "bottom-[calc(var(--sab)+164px)]" : "bottom-[calc(var(--sab)+84px)]"}`} role="status">
       <div className="pointer-events-auto flex max-w-[520px] items-center gap-3 rounded-full bg-ink py-2 pl-5 pr-2 text-bg shadow-[0_12px_32px_-12px_rgb(0_0_0/0.5)]">
         <div className="min-w-0 text-[14px] leading-tight">
-          <div className="font-semibold">{t("Место с другого устройства")}</div>
+          <div className="font-semibold">{title ?? t("Место с другого устройства")}</div>
           <div className="truncate opacity-75">{where}</div>
         </div>
-        <button type="button" onClick={onGo} className="h-9 shrink-0 rounded-full bg-bg px-4 text-[14px] font-semibold text-ink active:opacity-80">{t("Перейти")}</button>
+        <button type="button" onClick={onGo} className="h-9 shrink-0 rounded-full bg-bg px-4 text-[14px] font-semibold text-ink active:opacity-80">{action ?? t("Перейти")}</button>
         <button type="button" onClick={onClose} aria-label={t("Остаться здесь")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full active:bg-bg/10">
           <X size={18} />
         </button>

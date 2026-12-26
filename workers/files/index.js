@@ -30,7 +30,7 @@ const AUTH_TTL_MS = 5 * 60 * 1000;
 /** Access token → { id, at }: a multi-part upload asks Supabase once, not for every part. */
 const sessions = new Map();
 
-export default {
+const worker = {
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
@@ -44,6 +44,8 @@ export default {
     }
   },
 };
+
+export default worker;
 
 class HttpError extends Error {
   constructor(status, message) {

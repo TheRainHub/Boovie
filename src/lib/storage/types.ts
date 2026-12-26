@@ -28,6 +28,8 @@ export interface BookRecord {
   totalChars?: number;
   /** Original uploaded/downloaded files (PDF document, audio tracks, EPUB/FB2 source). */
   sourceFileIds: string[];
+  /** Audiobook made for a text edition: the file saying what is heard when (lib/reader/timing.ts). */
+  timingFileId?: string;
   lastOpenedAt?: number;
   /**
    * The same book on every device of an account: `store:<id>`, `librarr:<entry id>`, `voice:<text book key>` or
@@ -98,6 +100,8 @@ export interface ProgressRecord {
   currentChapterIndex: number;
   /** text: fraction 0..1 within chapter · pdf: current page number */
   scrollOffsetOrPage: number;
+  /** Continuous PDF viewport relative to the selected page, in local page strides. */
+  pdfOffset?: number;
   /** audio: global position in seconds */
   audioTimestamp: number;
   /** 0..100 for the whole book */

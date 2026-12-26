@@ -215,6 +215,7 @@ export async function applyProgress(bookId: string, remote: CloudProgress): Prom
       ...local,
       currentChapterIndex: remote.currentChapterIndex,
       scrollOffsetOrPage: remote.scrollOffsetOrPage,
+      pdfOffset: undefined,
       audioTimestamp: remote.audioTimestamp,
       percentage: remote.percentage,
       bookmarks,

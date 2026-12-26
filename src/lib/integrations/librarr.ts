@@ -43,7 +43,11 @@ function withKey(href: string, key: string): string {
   return u.href;
 }
 
-async function get(href: string, key: string): Promise<Response> {
+async function get(href: string, key: string, server = useLibrarr.getState().url): Promise<Response> {
+  const target = new URL(href);
+  if (!server || target.origin !== new URL(server).origin || target.username || target.password) {
+    throw new LibrarrError(t("Ссылка не принадлежит подключённому серверу Librarr."));
+  }
   if (typeof location !== "undefined" && location.protocol === "https:" && href.startsWith("http:")) {
     throw new LibrarrError(t("Браузер не пустит приложение с https-сайта к серверу по http. Откройте Librarr по HTTPS (например, через Tailscale или Cloudflare Tunnel) и укажите https-адрес."));
   }
@@ -73,7 +77,7 @@ export function libraryFeedUrl(type?: "ebook" | "audiobook"): string {
 /** Check a server before saving it. */
 export async function testConnection(url: string, apiKey: string): Promise<{ title: string; total?: number }> {
   const base = normalizeServerUrl(url);
-  const res = await get(`${base}/opds/books`, apiKey);
+  const res = await get(`${base}/opds/books`, apiKey, base);
   const feed = parseOpds(await res.text(), base);
   return { title: feed.title, total: feed.total ?? feed.entries.length };
 }
@@ -109,7 +113,7 @@ export async function downloadEntry(entry: OpdsEntry): Promise<string | null> {
   if (/text\/html/i.test(type)) throw new LibrarrError(t("Librarr отдал папку, а не файл. Аудиокниги из нескольких файлов скачивайте одним M4B или ZIP."));
   const blob = await res.blob();
   const file = new File([blob], fileNameFor(entry, res, type), { type: type.includes("/") ? type : blob.type });
-  const [id] = await importLocalFiles([file]);
+  const [id] = await importLocalFiles([file], { fromLibrarr: true });
   if (id) {
     set({ owned: { ...owned, [entry.id]: id } });
     // In the account it is this Librarr book: another device downloads it from Librarr too.

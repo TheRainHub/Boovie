@@ -13,7 +13,7 @@ import { GoalCard } from "./GoalCard";
 import { InstallCard } from "@/components/shell/InstallGuide";
 import { BookCover } from "@/components/ui/BookCover";
 import { CoverBackdrop } from "@/components/ui/CoverBackdrop";
-import { Button, cn, ProgressBar } from "@/components/ui/primitives";
+import { Button, cn, ProgressBar, Spinner } from "@/components/ui/primitives";
 import { STORE_ITEMS } from "@/data/catalog";
 import { openAudioBook, usePlayer } from "@/lib/audio/player";
 import { toneVars, useToned } from "@/lib/covers/tone";
@@ -34,7 +34,16 @@ function shortAuthor(author: string): string {
 /** Home: the book you are on, in its own colour, and the others you have started. */
 export function HomeView() {
   const current = useCurrentBook();
-  if (current === undefined) return <div className="min-h-dvh" />;
+  if (current === undefined) {
+    return (
+      <main className="min-h-dvh" aria-busy="true">
+        <TopNav className="pt-[calc(var(--sat)+14px)]" />
+        <div className="flex min-h-[65dvh] items-center justify-center gap-3 text-ink-2" role="status">
+          <Spinner /> {t("Открываем библиотеку…")}
+        </div>
+      </main>
+    );
+  }
   if (current === null) return <Welcome />;
   return <NowScreen current={current} />;
 }
@@ -222,7 +231,7 @@ function Welcome() {
           {/* First visit from a phone's browser: the site can live on the home screen as an app. */}
           <InstallCard toned className="mt-6" />
         </div>
-        <section className="mx-auto mt-12 max-w-[600px]">
+        {picks.length > 0 && <section className="mx-auto mt-12 max-w-[600px]">
           <div className="flex items-baseline justify-between px-5">
             <h2 className="text-[18px] font-bold">{t("Или возьмите в магазине")}</h2>
             <Link href="/store/" className="text-[14px] font-semibold text-t-ink-2">{t("Все")} {STORE_ITEMS.length}</Link>
@@ -234,7 +243,7 @@ function Welcome() {
               </Link>
             ))}
           </div>
-        </section>
+        </section>}
         {inputs}
       </main>
     </DropTarget>

@@ -1,0 +1,18 @@
+{
+  "ebook": {
+    "id": "sobaka-baskerviley", "kind": "ebook", "format": "fb2", "title": "Собака Баскервилей", "author": "Артур Конан Дойл", "year": 1902, "language": "ru",
+    "titleEn": "The Hound of the Baskervilles", "authorEn": "Arthur Conan Doyle", "translator": "Boowie (ИИ-перевод)", "categories": ["detective"], "rating": 4.8, "rank": 2,
+    "addedAt": "2026-12-24", "ai": true, "companion": "sobaka-baskerviley-audio",
+    "synopsis": "Над родом Баскервилей тяготеет легенда о дьявольской собаке, и вот сэр Чарльз умирает у болот с ужасом на лице. Самое знаменитое дело Шерлока Холмса в новом переводе, который сделал для Boowie искусственный интеллект.",
+    "synopsisEn": "A legend of a hellish hound hangs over the Baskerville family, and now Sir Charles dies by the moor with terror on his face. The most famous case of Sherlock Holmes, in a new AI translation made for Boowie. In Russian.",
+    "coverCredit": "Каспар Давид Фридрих, «Пейзаж Исполиновых гор с поднимающимся туманом», 1820", "coverCreditEn": "Caspar David Friedrich, “Riesengebirge Landscape with Rising Fog”, 1820"
+  },
+  "audiobook": {
+    "id": "sobaka-baskerviley-audio", "kind": "audiobook", "format": "mp3-multi", "title": "Собака Баскервилей", "author": "Артур Конан Дойл", "year": 1902, "language": "ru",
+    "titleEn": "The Hound of the Baskervilles", "authorEn": "Arthur Conan Doyle", "narrator": "ИИ-озвучка по ролям", "narratorEn": "AI narration, a voice for each role", "categories": ["detective"], "rating": 4.8, "rank": 1,
+    "addedAt": "2026-12-24", "ai": true, "companion": "sobaka-baskerviley",
+    "synopsis": "Озвучено по ролям: у Ватсона, Холмса и других героев свои голоса. Все голоса синтезированы. Во время чтения подсвечивается звучащая фраза, и страницы переворачиваются сами.",
+    "synopsisEn": "Narrated by role: Watson, Holmes and the others each have a voice of their own. All voices are synthesized. As you read along, the phrase being heard is marked and the pages turn by themselves. In Russian.",
+    "coverCredit": "Каспар Давид Фридрих, «Пейзаж Исполиновых гор с поднимающимся туманом», 1820", "coverCreditEn": "Caspar David Friedrich, “Riesengebirge Landscape with Rising Fog”, 1820"
+  }
+}
